@@ -55,7 +55,12 @@ export function PageHeader({ title, subtitle, children }) {
   );
 }
 
-const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+/** Sets the browser tab title for the current page. */
+export function useTitle(title) {
+  useEffect(() => { document.title = title ? `${title} · CardVault` : 'CardVault'; }, [title]);
+}
+
+export const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 export function Modal({ open, onClose, title, children, footer }) {
   const titleId = useId();

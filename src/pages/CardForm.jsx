@@ -4,7 +4,7 @@ import { ArrowLeft, ImagePlus, Trash2, Check } from 'lucide-react';
 import { useCards } from '../lib/store';
 import { GRADES, SPORTS, STATUSES } from '../lib/cards';
 import { money, today } from '../lib/format';
-import { Combobox, Delta, Field, MoneyInput, PageHeader, Segmented, Select } from '../components/ui';
+import { Combobox, Delta, Field, MoneyInput, PageHeader, Segmented, Select, useTitle } from '../components/ui';
 import CardArt from '../components/CardArt';
 import NotFound from './NotFound';
 
@@ -18,7 +18,7 @@ const EMPTY = {
   status: 'Owned', notes: '',
 };
 
-function resizeImage(file, max = 900) {
+function resizeImage(file, max = 800) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onerror = reject;
@@ -31,7 +31,9 @@ function resizeImage(file, max = 900) {
         canvas.width = Math.round(img.width * scale);
         canvas.height = Math.round(img.height * scale);
         canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
-        resolve(canvas.toDataURL('image/jpeg', 0.82));
+        // WebP is much smaller than JPEG at the same quality; browsers that can't write it fall back to JPEG.
+        const webp = canvas.toDataURL('image/webp', 0.8);
+        resolve(webp.startsWith('data:image/webp') ? webp : canvas.toDataURL('image/jpeg', 0.8));
       };
       img.src = reader.result;
     };
@@ -66,6 +68,9 @@ export default function CardForm() {
   const { cards, addCard, updateCard } = useCards();
   const existing = id ? cards.find((c) => c.id === id) : null;
   const nav = useNavigate();
+  useTitle(id ? (existing ? `Edit ${existing.player}` : 'Card not found') : 'Add card');
+  // Go back if we came from inside the app; if the form was opened directly, don't leave the app.
+  const goBack = () => (window.history.state?.idx > 0 ? nav(-1) : nav(existing ? `/card/${existing.id}` : '/collection'));
   const fileRef = useRef(null);
   const [form, setForm] = useState(() => ({ ...EMPTY, ...(existing || {}) }));
   const [touched, setTouched] = useState(false);
@@ -218,7 +223,7 @@ export default function CardForm() {
             </div>
             <div className="mt-6 flex flex-col gap-2">
               <button type="submit" className="btn-primary w-full">{existing ? 'Save changes' : 'Add to vault'}</button>
-              <button type="button" onClick={() => nav(-1)} className="btn-ghost w-full">Cancel</button>
+              <button type="button" onClick={goBack} className="btn-ghost w-full">Cancel</button>
             </div>
             {touched && Object.keys(errors).length > 0 && <p className="mt-3 text-center text-xs text-loss">Fix {Object.keys(errors).length} field{Object.keys(errors).length > 1 ? 's' : ''} above to continue.</p>}
           </div>

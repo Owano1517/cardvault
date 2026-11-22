@@ -5,7 +5,7 @@ import { useCards } from '../lib/store';
 import { SPORTS, STATUSES, pnl } from '../lib/cards';
 import { money, date, cardSubtitle } from '../lib/format';
 import { summarize } from '../lib/stats';
-import { Delta, EmptyState, GradeBadge, PageHeader, Segmented, Select, StatusBadge } from '../components/ui';
+import { Delta, EmptyState, GradeBadge, PageHeader, Segmented, Select, StatusBadge, useTitle } from '../components/ui';
 import CardArt from '../components/CardArt';
 
 const SORTS = {
@@ -124,6 +124,7 @@ function TableView({ cards, sortKey, sortDir, onSort }) {
 
 export default function Collection() {
   const { cards } = useCards();
+  useTitle('Collection');
   const [params, setParams] = useSearchParams();
   const [q, setQ] = useParam(params, setParams, 'q', '');
   const [sport, setSport] = useParam(params, setParams, 'sport', 'All');

@@ -4,17 +4,27 @@ import seed from '../data/seed.json';
 const KEY = 'cardvault.cards.v1';
 const Ctx = createContext(null);
 
+const isCardList = (d) => Array.isArray(d) && d.every((c) => c && typeof c === 'object' && typeof c.id === 'string' && typeof c.player === 'string');
+
+// Saved cards, or the demo data. If what's saved can't be read, it's copied aside (never silently overwritten).
 function load() {
+  let raw = null;
+  try { raw = localStorage.getItem(KEY); } catch { return { cards: seed }; }
+  if (!raw) return { cards: seed };
   try {
-    const raw = localStorage.getItem(KEY);
-    if (raw) return JSON.parse(raw);
-  } catch { /* fall through to seed */ }
-  return seed;
+    const data = JSON.parse(raw);
+    if (isCardList(data)) return { cards: data };
+  } catch { /* handled below */ }
+  try { localStorage.setItem(`${KEY}.unreadable`, raw); } catch { /* ignore */ }
+  return { cards: seed, notice: 'Your saved cards couldn’t be read, so the demo data was loaded instead. A copy of the unreadable data was kept in this browser.' };
 }
 
 export function CardStoreProvider({ children }) {
-  const [cards, setCards] = useState(load);
+  const [initial] = useState(load);
+  const [cards, setCards] = useState(initial.cards);
   const [saveError, setSaveError] = useState(null);
+  const [loadNotice, setLoadNotice] = useState(initial.notice ?? null);
+  const dismissNotice = useCallback(() => setLoadNotice(null), []);
 
   useEffect(() => {
     try {
@@ -34,7 +44,7 @@ export function CardStoreProvider({ children }) {
   const deleteCard = useCallback((id) => setCards((cs) => cs.filter((c) => c.id !== id)), []);
   const resetDemo = useCallback(() => setCards(seed), []);
 
-  const value = useMemo(() => ({ cards, addCard, updateCard, deleteCard, resetDemo, saveError }), [cards, addCard, updateCard, deleteCard, resetDemo, saveError]);
+  const value = useMemo(() => ({ cards, addCard, updateCard, deleteCard, resetDemo, saveError, loadNotice, dismissNotice }), [cards, addCard, updateCard, deleteCard, resetDemo, saveError, loadNotice, dismissNotice]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 

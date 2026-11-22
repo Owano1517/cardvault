@@ -1,10 +1,10 @@
-import { Suspense, useEffect, useState } from 'react';
+import { Suspense, useEffect, useRef, useState } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import { LayoutDashboard, Layers, PlusCircle, Menu, X, RotateCcw } from 'lucide-react';
 import { useCards } from '../lib/store';
 import { summarize } from '../lib/stats';
 import { money } from '../lib/format';
-import { Delta, Modal } from './ui';
+import { Delta, FOCUSABLE, Modal } from './ui';
 
 const NAV = [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true },
@@ -74,8 +74,26 @@ function SidebarFooter() {
 export default function Layout() {
   const [open, setOpen] = useState(false);
   const { pathname } = useLocation();
-  const { saveError } = useCards();
+  const { saveError, loadNotice, dismissNotice } = useCards();
+  const menuBtn = useRef(null);
+  const drawer = useRef(null);
   useEffect(() => { window.scrollTo(0, 0); setOpen(false); }, [pathname]);
+
+  // Phone menu: focus moves in when it opens, Escape closes it, the page behind doesn't scroll,
+  // and focus returns to the menu button. When closed it's `inert`, so Tab skips it.
+  useEffect(() => {
+    if (!open) return;
+    drawer.current?.querySelector(FOCUSABLE)?.focus();
+    const onKey = (e) => e.key === 'Escape' && setOpen(false);
+    const overflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      document.body.style.overflow = overflow;
+      if (menuBtn.current?.offsetParent) menuBtn.current.focus();
+    };
+  }, [open]);
 
   return (
     <div className="min-h-dvh lg:pl-64">
@@ -90,15 +108,15 @@ export default function Layout() {
       {/* Mobile top bar */}
       <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-line bg-ink-950/80 px-4 backdrop-blur-xl lg:hidden">
         <Logo />
-        <button onClick={() => setOpen(true)} className="grid size-10 cursor-pointer place-items-center rounded-xl border border-line bg-ink-850 text-muted" aria-label="Open menu">
+        <button ref={menuBtn} onClick={() => setOpen(true)} aria-expanded={open} className="grid size-10 cursor-pointer place-items-center rounded-xl border border-line bg-ink-850 text-muted" aria-label="Open menu">
           <Menu className="size-5" />
         </button>
       </header>
 
       {/* Mobile drawer */}
-      <div className={`fixed inset-0 z-50 lg:hidden ${open ? '' : 'pointer-events-none'}`}>
+      <div inert={!open} className={`fixed inset-0 z-50 lg:hidden ${open ? '' : 'pointer-events-none'}`}>
         <div className={`absolute inset-0 bg-ink-950/70 backdrop-blur-sm transition-opacity ${open ? 'opacity-100' : 'opacity-0'}`} onClick={() => setOpen(false)} />
-        <aside className={`absolute inset-y-0 left-0 flex w-72 max-w-[85vw] flex-col border-r border-line bg-ink-900 px-4 py-5 transition-transform duration-300 ${open ? 'translate-x-0' : '-translate-x-full'}`}>
+        <aside ref={drawer} role="dialog" aria-modal="true" aria-label="Menu" className={`absolute inset-y-0 left-0 flex w-72 max-w-[85vw] flex-col border-r border-line bg-ink-900 px-4 py-5 transition-transform duration-300 ${open ? 'translate-x-0' : '-translate-x-full'}`}>
           <div className="flex items-center justify-between px-2">
             <Logo />
             <button onClick={() => setOpen(false)} className="grid size-9 cursor-pointer place-items-center rounded-lg text-muted hover:bg-ink-800" aria-label="Close menu"><X className="size-5" /></button>
@@ -110,7 +128,13 @@ export default function Layout() {
       </div>
 
       <main className="mx-auto w-full max-w-[1400px] px-4 py-8 sm:px-6 lg:px-10 lg:py-10">
-        {saveError && <div className="mb-6 rounded-xl border border-loss/30 bg-loss/10 px-4 py-3 text-sm text-loss">{saveError}</div>}
+        {loadNotice && (
+          <div role="alert" className="mb-6 flex items-start justify-between gap-4 rounded-xl border border-warn/30 bg-warn/10 px-4 py-3 text-sm text-warn">
+            <span>{loadNotice}</span>
+            <button onClick={dismissNotice} className="shrink-0 cursor-pointer font-medium hover:underline">Dismiss</button>
+          </div>
+        )}
+        {saveError && <div role="alert" className="mb-6 rounded-xl border border-loss/30 bg-loss/10 px-4 py-3 text-sm text-loss">{saveError}</div>}
         <Suspense fallback={<div className="grid h-64 place-items-center text-sm text-dim">Loading…</div>}>
           <Outlet />
         </Suspense>

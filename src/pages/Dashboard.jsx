@@ -7,7 +7,7 @@ import { allocation, monthlyFlips, portfolioSeries, summarize } from '../lib/sta
 import { pnl } from '../lib/cards';
 import { money, pct, date, isoDay, cardSubtitle } from '../lib/format';
 import { CHART, SPORT_COLOR } from '../lib/palette';
-import { ChartTooltip, Delta, Kpi, PageHeader, Segmented } from '../components/ui';
+import { ChartTooltip, Delta, Kpi, PageHeader, Segmented, useTitle } from '../components/ui';
 import CardArt from '../components/CardArt';
 import ProfitLoss from './ProfitLoss';
 
@@ -235,6 +235,7 @@ export default function Dashboard() {
   const greeting = new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
   const [params, setParams] = useSearchParams();
   const view = params.get('view') === 'pnl' ? 'pnl' : 'portfolio';
+  useTitle(view === 'pnl' ? 'Profit & Loss' : 'Dashboard');
   const setView = (v) => setParams(v === 'pnl' ? { view: 'pnl' } : {}, { replace: true });
 
   return (

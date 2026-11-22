@@ -4,7 +4,7 @@ import { ArrowLeft, Pencil, Trash2, Tag, Award, CircleDollarSign, Undo2, Refresh
 import { useCards } from '../lib/store';
 import { GRADES, heldDays, isGraded, pnl } from '../lib/cards';
 import { money, pct, date, today, cardSubtitle } from '../lib/format';
-import { Delta, Field, GradeBadge, Modal, MoneyInput, Select, StatusBadge } from '../components/ui';
+import { Delta, Field, GradeBadge, Modal, MoneyInput, Select, StatusBadge, useTitle } from '../components/ui';
 import CardArt from '../components/CardArt';
 import NotFound from './NotFound';
 
@@ -140,6 +140,7 @@ export default function CardDetail() {
   const { id } = useParams();
   const { cards, updateCard } = useCards();
   const card = cards.find((c) => c.id === id);
+  useTitle(card ? `${card.year} ${card.player}` : 'Card not found');
   const [action, setAction] = useState(null);
   const related = useMemo(() => (card ? cards.filter((c) => c.player === card.player && c.id !== card.id).slice(0, 6) : []), [cards, card]);
 
