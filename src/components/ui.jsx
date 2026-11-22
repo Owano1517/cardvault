@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { X, ArrowUpRight, ArrowDownRight } from 'lucide-react';
 import { money, pct } from '../lib/format';
@@ -55,20 +55,46 @@ export function PageHeader({ title, subtitle, children }) {
   );
 }
 
+const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
 export function Modal({ open, onClose, title, children, footer }) {
+  const titleId = useId();
+  const box = useRef(null);
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
+
+  // While open: Escape closes, Tab stays inside the dialog, the page behind doesn't scroll,
+  // and focus goes back to whatever opened the dialog when it closes.
   useEffect(() => {
     if (!open) return;
-    const onKey = (e) => e.key === 'Escape' && onClose();
+    const opener = document.activeElement;
+    const el = box.current;
+    if (!el.contains(document.activeElement)) (el.querySelector('[autofocus]') || el.querySelector(FOCUSABLE) || el).focus();
+    const onKey = (e) => {
+      if (e.key === 'Escape') return closeRef.current();
+      if (e.key !== 'Tab') return;
+      const items = [...el.querySelectorAll(FOCUSABLE)];
+      if (!items.length) return;
+      const first = items[0], last = items.at(-1);
+      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+    };
+    const overflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [open, onClose]);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      document.body.style.overflow = overflow;
+      if (opener?.isConnected) opener.focus();
+    };
+  }, [open]);
   if (!open) return null;
   return createPortal(
     <div className="fixed inset-0 z-50 flex items-end justify-center p-4 sm:items-center">
       <div className="absolute inset-0 bg-ink-950/70 backdrop-blur-sm" onClick={onClose} />
-      <div role="dialog" aria-modal="true" className="panel animate-rise relative w-full max-w-md bg-ink-850 p-6 shadow-2xl">
+      <div ref={box} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1} className="panel animate-rise relative w-full max-w-md bg-ink-850 p-6 shadow-2xl">
         <div className="mb-5 flex items-center justify-between">
-          <h2 className="text-lg font-semibold">{title}</h2>
+          <h2 id={titleId} className="text-lg font-semibold">{title}</h2>
           <button onClick={onClose} className="grid size-8 place-items-center rounded-lg text-muted hover:bg-ink-700 hover:text-fg" aria-label="Close">
             <X className="size-4" />
           </button>

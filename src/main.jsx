@@ -1,14 +1,16 @@
-import { StrictMode } from 'react';
+import { StrictMode, lazy } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter, Route, Routes } from 'react-router-dom';
 import './index.css';
 import { CardStoreProvider } from './lib/store';
 import Layout from './components/Layout';
-import Dashboard from './pages/Dashboard';
-import Collection from './pages/Collection';
-import CardDetail from './pages/CardDetail';
-import CardForm from './pages/CardForm';
 import NotFound from './pages/NotFound';
+
+// Each page loads its own code when first opened, so charts aren't downloaded until you need them.
+const Dashboard = lazy(() => import('./pages/Dashboard'));
+const Collection = lazy(() => import('./pages/Collection'));
+const CardDetail = lazy(() => import('./pages/CardDetail'));
+const CardForm = lazy(() => import('./pages/CardForm'));
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>

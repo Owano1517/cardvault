@@ -87,7 +87,7 @@ function ActionModal({ action, card, onClose }) {
     onClose();
   };
 
-  const invalid = (action === 'list' && !(form.askingPrice > 0)) || (action === 'sell' && (!(form.soldPrice > 0) || !form.soldDate)) || ((action === 'value' || action === 'graded') && !(form.marketValue >= 0));
+  const invalid = (action === 'list' && !(form.askingPrice > 0)) || (action === 'sell' && (!(form.soldPrice > 0) || !form.soldDate || form.soldDate < card.buyDate)) || ((action === 'value' || action === 'graded') && !(form.marketValue >= 0));
   const profit = action === 'sell' && form.soldPrice ? form.soldPrice - card.buyPrice : null;
 
   return (
@@ -102,8 +102,9 @@ function ActionModal({ action, card, onClose }) {
           <>
             <div className="grid grid-cols-2 gap-3">
               <Field label="Sold price"><MoneyInput autoFocus value={form.soldPrice} onChange={set('soldPrice')} /></Field>
-              <Field label="Sold date"><input type="date" className="field" value={form.soldDate} max={today()} onChange={(e) => set('soldDate')(e.target.value)} /></Field>
+              <Field label="Sold date"><input type="date" className="field" value={form.soldDate} min={card.buyDate} max={today()} onChange={(e) => set('soldDate')(e.target.value)} /></Field>
             </div>
+            {form.soldDate && form.soldDate < card.buyDate && <p className="-mt-1 text-xs text-loss">Sold date can’t be before you bought it ({date(card.buyDate)}).</p>}
             {profit != null && (
               <div className="flex items-center justify-between rounded-xl border border-line bg-ink-900/60 px-4 py-3 text-sm">
                 <span className="text-muted">Gross profit</span><Delta value={profit} percent={profit / card.buyPrice} size="lg" />

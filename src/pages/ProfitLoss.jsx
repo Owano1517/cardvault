@@ -237,7 +237,7 @@ function Ledger({ sales }) {
                     <div className="flex items-center gap-3">
                       <div className="w-8 shrink-0"><CardArt card={s} /></div>
                       <div className="min-w-0">
-                        <div className="max-w-[150px] truncate font-medium sm:max-w-none">{s.player}</div>
+                        <Link to={`/card/${s.id}`} onClick={(e) => e.stopPropagation()} className="block max-w-[150px] truncate font-medium hover:text-accent sm:max-w-none">{s.player}</Link>
                         <div className="max-w-[150px] truncate text-xs text-muted sm:max-w-[260px]">{s.year} {s.set} · {s.parallel}</div>
                         <div className="num mt-0.5 text-xs text-dim sm:hidden">{money(s.buyPrice)} → {money(s.soldPrice)}</div>
                       </div>

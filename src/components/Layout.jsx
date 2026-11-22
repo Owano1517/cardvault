@@ -1,10 +1,10 @@
-import { useEffect, useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import { LayoutDashboard, Layers, PlusCircle, Menu, X, RotateCcw } from 'lucide-react';
 import { useCards } from '../lib/store';
 import { summarize } from '../lib/stats';
 import { money } from '../lib/format';
-import { Delta } from './ui';
+import { Delta, Modal } from './ui';
 
 const NAV = [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true },
@@ -44,6 +44,7 @@ function NavItems({ onNavigate }) {
 
 function SidebarFooter() {
   const { cards, resetDemo } = useCards();
+  const [confirming, setConfirming] = useState(false);
   const s = summarize(cards);
   return (
     <div className="space-y-3">
@@ -55,10 +56,17 @@ function SidebarFooter() {
         <div className="mt-3 flex justify-between text-xs text-muted"><span>Cards held</span><span className="num text-fg">{s.heldCount}</span></div>
         <div className="mt-1.5 flex justify-between text-xs text-muted"><span>Active listings</span><span className="num text-fg">{s.listedCount}</span></div>
       </div>
-      <button onClick={() => { if (confirm('Reset to the demo database? Your changes will be lost.')) resetDemo(); }}
+      <button onClick={() => setConfirming(true)}
         className="flex w-full cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-xs text-dim transition hover:bg-ink-800 hover:text-muted">
         <RotateCcw className="size-3.5" /> Reset demo data
       </button>
+      <Modal open={confirming} onClose={() => setConfirming(false)} title="Reset demo data?"
+        footer={<>
+          <button onClick={() => setConfirming(false)} className="btn-ghost">Cancel</button>
+          <button onClick={() => { resetDemo(); setConfirming(false); }} className="btn-danger">Reset</button>
+        </>}>
+        <p className="text-sm text-muted">This replaces your vault with the original demo cards. Any cards you’ve added, edited or sold will be lost.</p>
+      </Modal>
     </div>
   );
 }
@@ -103,7 +111,9 @@ export default function Layout() {
 
       <main className="mx-auto w-full max-w-[1400px] px-4 py-8 sm:px-6 lg:px-10 lg:py-10">
         {saveError && <div className="mb-6 rounded-xl border border-loss/30 bg-loss/10 px-4 py-3 text-sm text-loss">{saveError}</div>}
-        <Outlet />
+        <Suspense fallback={<div className="grid h-64 place-items-center text-sm text-dim">Loading…</div>}>
+          <Outlet />
+        </Suspense>
       </main>
     </div>
   );
