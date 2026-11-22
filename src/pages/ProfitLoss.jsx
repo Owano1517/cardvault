@@ -212,10 +212,10 @@ function Ledger({ sales }) {
         <div className="flex flex-col gap-2 sm:flex-row">
           <div className="relative sm:w-64">
             <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-dim" />
-            <input value={q} onChange={(e) => { setQ(e.target.value); setLimit(25); }} placeholder="Search sales…" className="field pl-10" />
+            <input aria-label="Search sales" value={q} onChange={(e) => { setQ(e.target.value); setLimit(25); }} placeholder="Search sales…" className="field pl-10" />
             {q && <button onClick={() => setQ('')} className="absolute right-2.5 top-1/2 grid size-6 -translate-y-1/2 cursor-pointer place-items-center rounded-md text-dim hover:bg-ink-700 hover:text-fg" aria-label="Clear search"><X className="size-3.5" /></button>}
           </div>
-          <Select className="sm:w-44" value={sort} onChange={setSort} options={Object.entries(SORTS).map(([value, { label }]) => ({ value, label }))} />
+          <Select aria-label="Sort sales" className="sm:w-44" value={sort} onChange={setSort} options={Object.entries(SORTS).map(([value, { label }]) => ({ value, label }))} />
         </div>
       </div>
       {rows.length === 0 ? (

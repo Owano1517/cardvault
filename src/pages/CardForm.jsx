@@ -70,7 +70,7 @@ export default function CardForm() {
   const nav = useNavigate();
   useTitle(id ? (existing ? `Edit ${existing.player}` : 'Card not found') : 'Add card');
   // Go back if we came from inside the app; if the form was opened directly, don't leave the app.
-  const goBack = () => (window.history.state?.idx > 0 ? nav(-1) : nav(existing ? `/card/${existing.id}` : '/collection'));
+  const goBack = () => (window.history.state?.idx > 0 ? nav(-1) : nav(existing ? `/card/${existing.id}` : '/collection', { replace: true }));
   const fileRef = useRef(null);
   const [form, setForm] = useState(() => ({ ...EMPTY, ...(existing || {}) }));
   const [touched, setTouched] = useState(false);
@@ -115,8 +115,10 @@ export default function CardForm() {
       soldPrice: form.status === 'Sold' ? form.soldPrice : null,
       soldDate: form.status === 'Sold' ? form.soldDate : null,
     };
-    if (existing) { updateCard(existing.id, card); nav(`/card/${existing.id}`); }
-    else nav(`/card/${addCard(card)}`);
+    // Don't leave the form in history: an edit returns to the page you came from (the card), and a new
+    // card replaces the form, so Back goes to where you were before rather than into the form again.
+    if (existing) { updateCard(existing.id, card); goBack(); }
+    else nav(`/card/${addCard(card)}`, { replace: true });
   };
 
   const err = (k) => touched && errors[k] && <span className="mt-1.5 block text-xs text-loss">{errors[k]}</span>;

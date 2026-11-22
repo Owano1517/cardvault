@@ -81,7 +81,7 @@ function TableView({ cards, sortKey, sortDir, onSort }) {
           <thead>
             <tr className="border-b border-line">
               {COLS.map((col) => (
-                <th key={col.key} className={`px-4 py-3.5 font-medium first:pl-5 last:pr-5 ${col.right ? 'text-right' : 'text-left'} ${col.cls || ''}`}>
+                <th key={col.key} aria-sort={sortKey === col.key ? (sortDir === 'asc' ? 'ascending' : 'descending') : undefined} className={`px-4 py-3.5 font-medium first:pl-5 last:pr-5 ${col.right ? 'text-right' : 'text-left'} ${col.cls || ''}`}>
                   {col.sort ? (
                     <button onClick={() => onSort(col.key)} className={`inline-flex cursor-pointer items-center gap-1 label transition hover:text-muted ${sortKey === col.key ? '!text-fg' : ''}`}>
                       {col.label}
@@ -161,6 +161,8 @@ export default function Collection() {
   const totalPnl = s.realized + s.unrealized;
   const activeFilters = [sport, status, grade].filter((x) => x !== 'All').length + (q ? 1 : 0);
 
+  // Clears search and filters but keeps the chosen sort order.
+  const clearFilters = () => setParams(sort === 'recent' ? {} : { sort }, { replace: true });
   const onColSort = (key) => setColSort((cs) => (cs?.key === key ? (cs.dir === 'desc' ? { key, dir: 'asc' } : null) : { key, dir: 'desc' }));
 
   return (
@@ -173,13 +175,13 @@ export default function Collection() {
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
           <div className="relative flex-1">
             <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-dim" />
-            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search player, set, parallel, year…" className="field pl-10" />
+            <input aria-label="Search cards" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search player, set, parallel, year…" className="field pl-10" />
             {q && <button onClick={() => setQ('')} className="absolute right-2.5 top-1/2 grid size-6 -translate-y-1/2 cursor-pointer place-items-center rounded-md text-dim hover:bg-ink-700 hover:text-fg" aria-label="Clear search"><X className="size-3.5" /></button>}
           </div>
           <div className="grid grid-cols-2 gap-3 sm:flex sm:flex-wrap">
-            <Select className="sm:w-36" value={status} onChange={setStatus} options={[{ value: 'All', label: 'All statuses' }, ...STATUSES]} />
-            <Select className="sm:w-36" value={grade} onChange={setGrade} options={[{ value: 'All', label: 'Any grade' }, 'Graded', 'PSA 10', 'Raw']} />
-            <Select className="col-span-2 sm:w-44" value={colSort ? '' : sort} onChange={(v) => { setColSort(null); setSort(v); }}
+            <Select aria-label="Status" className="sm:w-36" value={status} onChange={setStatus} options={[{ value: 'All', label: 'All statuses' }, ...STATUSES]} />
+            <Select aria-label="Grade" className="sm:w-36" value={grade} onChange={setGrade} options={[{ value: 'All', label: 'Any grade' }, 'Graded', 'PSA 10', 'Raw']} />
+            <Select aria-label="Sort by" className="col-span-2 sm:w-44" value={colSort ? '' : sort} onChange={(v) => { setColSort(null); setSort(v); }}
               options={[...(colSort ? [{ value: '', label: 'Custom sort' }] : []), ...Object.entries(SORTS).map(([value, { label }]) => ({ value, label }))]} />
           </div>
         </div>
@@ -189,7 +191,7 @@ export default function Collection() {
           </div>
           <div className="flex items-center justify-between gap-3">
             {activeFilters > 0 && (
-              <button onClick={() => setParams({}, { replace: true })} className="cursor-pointer text-xs font-medium text-muted hover:text-fg">Clear filters</button>
+              <button onClick={clearFilters} className="cursor-pointer text-xs font-medium text-muted hover:text-fg">Clear filters</button>
             )}
             <Segmented size="sm" value={view} onChange={setView} options={[
               { value: 'grid', label: <><LayoutGrid className="size-3.5" /><span className="sr-only sm:not-sr-only">Grid</span></> },
@@ -208,7 +210,7 @@ export default function Collection() {
 
       {filtered.length === 0 ? (
         <EmptyState icon={PackageOpen} title="No cards match" body="Try a different search or loosen your filters."
-          action={<button onClick={() => setParams({}, { replace: true })} className="btn-ghost">Clear filters</button>} />
+          action={<button onClick={clearFilters} className="btn-ghost">Clear filters</button>} />
       ) : view === 'grid' ? (
         <GridView cards={filtered.slice(0, limit)} />
       ) : (

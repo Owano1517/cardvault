@@ -59,6 +59,7 @@ const ACTIONS = {
   graded: { title: 'Grades are back', cta: 'Save grade' },
   value: { title: 'Update market value', cta: 'Update value' },
   delete: { title: 'Delete card', cta: 'Delete' },
+  unsell: { title: 'Undo this sale?', cta: 'Undo sale' },
 };
 
 function ActionModal({ action, card, onClose }) {
@@ -84,6 +85,7 @@ function ActionModal({ action, card, onClose }) {
     if (action === 'graded') updateCard(card.id, { status: 'Owned', condition: form.condition, marketValue: form.marketValue });
     if (action === 'value') updateCard(card.id, { marketValue: form.marketValue });
     if (action === 'delete') { deleteCard(card.id); nav('/collection', { replace: true }); }
+    if (action === 'unsell') updateCard(card.id, { status: 'Owned', soldPrice: null, soldDate: null });
     onClose();
   };
 
@@ -126,10 +128,11 @@ function ActionModal({ action, card, onClose }) {
             <MoneyInput autoFocus value={form.marketValue} onChange={set('marketValue')} />
           </Field>
         )}
+        {action === 'unsell' && <p className="text-sm text-muted">This moves the card back to <span className="text-fg">Owned</span> and erases the sale record: sold for <span className="num text-fg">{money(card.soldPrice)}</span> on <span className="text-fg">{date(card.soldDate)}</span>. Profit & Loss will no longer count it.</p>}
         {action === 'delete' && <p className="text-sm text-muted">Permanently remove <span className="text-fg">{card.year} {card.set} {card.player}</span> from your vault? This can’t be undone.</p>}
         <div className="flex justify-end gap-2 pt-2">
           <button type="button" onClick={onClose} className="btn-ghost">Cancel</button>
-          <button type="submit" disabled={invalid} className={action === 'delete' ? 'btn-danger' : 'btn-primary'}>{meta.cta}</button>
+          <button type="submit" disabled={invalid} className={action === 'delete' || action === 'unsell' ? 'btn-danger' : 'btn-primary'}>{meta.cta}</button>
         </div>
       </form>
     </Modal>
@@ -198,7 +201,7 @@ export default function CardDetail() {
                   <button key={a} onClick={() => setAction(a)} className={i === 0 ? 'btn-primary' : 'btn-ghost'}><Icon className="size-4" />{label}</button>
                 ))}
                 {card.status === 'Listed' && <button onClick={() => updateCard(card.id, { status: 'Owned', askingPrice: null })} className="btn-ghost"><Undo2 className="size-4" />Delist</button>}
-                {card.status === 'Sold' && <button onClick={() => updateCard(card.id, { status: 'Owned', soldPrice: null, soldDate: null })} className="btn-ghost"><Undo2 className="size-4" />Undo sale</button>}
+                {card.status === 'Sold' && <button onClick={() => setAction('unsell')} className="btn-ghost"><Undo2 className="size-4" />Undo sale</button>}
               </div>
             </div>
 

@@ -61,12 +61,20 @@ function Face({ card }) {
   );
 }
 
-export default function CardArt({ card, className = '', uniform = false }) {
+// The artwork repeats the name and set that are always shown next to it as real text, so it's hidden
+// from screen readers. Only what the artwork alone shows (grade, rookie, auto) is announced.
+export default function CardArt(props) {
+  const { card } = props;
+  const summary = [isGraded(card) ? card.condition : 'Raw', card.rookie && 'Rookie', card.auto && 'Autograph'].filter(Boolean).join(', ');
+  return <><span className="sr-only">{summary}</span><CardArtImage {...props} /></>;
+}
+
+function CardArtImage({ card, className = '', uniform = false }) {
   const graded = isGraded(card);
   const [grader, ...rest] = (card.condition || '').split(' ');
   const g = GRADER[grader] || GRADER.PSA;
   const inner = card.photo ? (
-    <img src={card.photo} alt={card.player} className="absolute inset-0 h-full w-full rounded-[4cqw] object-cover" />
+    <img src={card.photo} alt="" className="absolute inset-0 h-full w-full rounded-[4cqw] object-cover" />
   ) : (
     <Face card={card} />
   );
@@ -74,7 +82,7 @@ export default function CardArt({ card, className = '', uniform = false }) {
   if (!graded && uniform) {
     // Same footprint as a slab so mixed grids line up.
     return (
-      <div className={`relative flex aspect-[5/7.9] w-full items-center justify-center ${className}`}>
+      <div aria-hidden="true" className={`relative flex aspect-[5/7.9] w-full items-center justify-center ${className}`}>
         <div className="@container relative aspect-[5/7] w-[92%]">
           <div className="absolute inset-0 shadow-[0_18px_40px_-16px_rgba(0,0,0,0.8)] rounded-[5cqw]">{inner}</div>
         </div>
@@ -83,13 +91,13 @@ export default function CardArt({ card, className = '', uniform = false }) {
   }
   if (!graded) {
     return (
-      <div className={`@container relative aspect-[5/7] w-full ${className}`}>
+      <div aria-hidden="true" className={`@container relative aspect-[5/7] w-full ${className}`}>
         <div className="absolute inset-0 shadow-[0_18px_40px_-16px_rgba(0,0,0,0.8)] rounded-[5cqw]">{inner}</div>
       </div>
     );
   }
   return (
-    <div className={`@container relative aspect-[5/7.9] w-full ${className}`}>
+    <div aria-hidden="true" className={`@container relative aspect-[5/7.9] w-full ${className}`}>
       <div className="absolute inset-0 rounded-[5cqw] border border-white/15 bg-gradient-to-b from-white/[0.10] to-white/[0.03] p-[3.5cqw] shadow-[0_18px_40px_-16px_rgba(0,0,0,0.85)]">
         <div className="flex h-[15%] items-center justify-between rounded-[2.5cqw] px-[4cqw]" style={{ background: g.label }}>
           <div className="min-w-0">
