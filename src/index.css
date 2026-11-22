@@ -1,0 +1,57 @@
+@import 'tailwindcss';
+
+@theme {
+  --font-sans: 'Inter', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+
+  --color-ink-950: #070a12;
+  --color-ink-900: #0b1020;
+  --color-ink-850: #0e1426;
+  --color-ink-800: #121a30;
+  --color-ink-700: #1a2440;
+  --color-line: #1c2540;
+  --color-line-strong: #27324f;
+
+  --color-fg: #e8ecf5;
+  --color-muted: #8b95b0;
+  --color-dim: #5c6684;
+
+  --color-accent: #7c83ff;
+  --color-accent-strong: #6168f5;
+  --color-gain: #16c784;
+  --color-loss: #f0465a;
+  --color-warn: #f5b041;
+}
+
+@layer base {
+  html { color-scheme: dark; -webkit-font-smoothing: antialiased; }
+  body {
+    @apply bg-ink-950 text-fg font-sans;
+    font-feature-settings: 'cv11', 'ss01';
+    background-image: radial-gradient(1200px 600px at 85% -10%, rgb(124 131 255 / 0.07), transparent 60%);
+    background-attachment: fixed;
+  }
+  ::selection { background: rgb(124 131 255 / 0.35); }
+  input, select, textarea, button { font: inherit; }
+  input[type='date']::-webkit-calendar-picker-indicator { filter: invert(0.7); cursor: pointer; }
+  input[type='number']::-webkit-inner-spin-button { -webkit-appearance: none; }
+  * { scrollbar-width: thin; scrollbar-color: #27324f transparent; }
+}
+
+@utility panel { @apply rounded-2xl border border-line bg-ink-850/80 backdrop-blur-sm; }
+@utility num { font-variant-numeric: tabular-nums; }
+@utility label { @apply text-[11px] font-medium uppercase tracking-[0.08em] text-dim; }
+@utility field {
+  @apply w-full rounded-xl border border-line bg-ink-900 px-3.5 py-2.5 text-sm text-fg placeholder:text-dim outline-none transition focus:border-accent/70 focus:ring-4 focus:ring-accent/15;
+}
+@utility btn {
+  @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-medium whitespace-nowrap transition cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-accent/25;
+}
+@utility btn-primary { @apply btn bg-accent text-white shadow-[0_8px_24px_-8px_rgb(124_131_255/0.6)] hover:bg-accent-strong; }
+@utility btn-ghost { @apply btn border border-line bg-ink-800/60 text-fg hover:border-line-strong hover:bg-ink-700/60; }
+@utility btn-danger { @apply btn border border-loss/30 bg-loss/10 text-loss hover:bg-loss/20; }
+
+.recharts-surface:focus, .recharts-wrapper:focus, .recharts-sector:focus { outline: none; }
+
+@keyframes rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.animate-rise { animation: rise 0.35s cubic-bezier(0.2, 0.8, 0.2, 1) both; }

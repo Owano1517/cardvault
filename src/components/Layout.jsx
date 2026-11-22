@@ -1,0 +1,110 @@
+import { useEffect, useState } from 'react';
+import { NavLink, Outlet, useLocation } from 'react-router-dom';
+import { LayoutDashboard, Layers, PlusCircle, Menu, X, RotateCcw } from 'lucide-react';
+import { useCards } from '../lib/store';
+import { summarize } from '../lib/stats';
+import { money } from '../lib/format';
+import { Delta } from './ui';
+
+const NAV = [
+  { to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true },
+  { to: '/collection', label: 'Collection', icon: Layers },
+  { to: '/add', label: 'Add Card', icon: PlusCircle },
+];
+
+export function Logo() {
+  return (
+    <div className="flex items-center gap-2.5">
+      <div className="grid size-8 place-items-center rounded-[10px] bg-gradient-to-br from-accent to-accent-strong shadow-[0_6px_20px_-6px_rgb(124_131_255/0.7)]">
+        <svg viewBox="0 0 32 32" className="size-5"><rect x="9" y="6" width="14" height="20" rx="2.5" fill="none" stroke="white" strokeWidth="2.4" /><path d="M12.5 19.5l3-4 2.5 2.5 2.5-4.5" fill="none" stroke="white" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" /></svg>
+      </div>
+      <span className="text-[17px] font-semibold tracking-tight">Card<span className="text-accent">Vault</span></span>
+    </div>
+  );
+}
+
+function NavItems({ onNavigate }) {
+  return (
+    <nav className="space-y-1">
+      {NAV.map(({ to, label, icon: Icon, end }) => (
+        <NavLink key={to} to={to} end={end} onClick={onNavigate}
+          className={({ isActive }) => `group relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition ${isActive ? 'bg-ink-700/70 text-fg' : 'text-muted hover:bg-ink-800 hover:text-fg'}`}>
+          {({ isActive }) => (
+            <>
+              {isActive && <span className="absolute -left-4 top-1/2 h-5 w-1 -translate-y-1/2 rounded-r-full bg-accent" />}
+              <Icon className={`size-[18px] ${isActive ? 'text-accent' : 'text-dim group-hover:text-muted'}`} />
+              {label}
+            </>
+          )}
+        </NavLink>
+      ))}
+    </nav>
+  );
+}
+
+function SidebarFooter() {
+  const { cards, resetDemo } = useCards();
+  const s = summarize(cards);
+  return (
+    <div className="space-y-3">
+      <div className="rounded-2xl border border-line bg-ink-900/70 p-4">
+        <div className="label">Total P&amp;L</div>
+        <div className="num mt-1.5 text-lg font-semibold">{money(s.totalPnl, { sign: true })}</div>
+        <div className="mt-1"><Delta percent={(s.totalPnl) / Math.max(1, s.cost + (s.revenue - s.realized))} /></div>
+        <div className="mt-3 h-px bg-line" />
+        <div className="mt-3 flex justify-between text-xs text-muted"><span>Cards held</span><span className="num text-fg">{s.heldCount}</span></div>
+        <div className="mt-1.5 flex justify-between text-xs text-muted"><span>Active listings</span><span className="num text-fg">{s.listedCount}</span></div>
+      </div>
+      <button onClick={() => { if (confirm('Reset to the demo database? Your changes will be lost.')) resetDemo(); }}
+        className="flex w-full cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-xs text-dim transition hover:bg-ink-800 hover:text-muted">
+        <RotateCcw className="size-3.5" /> Reset demo data
+      </button>
+    </div>
+  );
+}
+
+export default function Layout() {
+  const [open, setOpen] = useState(false);
+  const { pathname } = useLocation();
+  const { saveError } = useCards();
+  useEffect(() => { window.scrollTo(0, 0); setOpen(false); }, [pathname]);
+
+  return (
+    <div className="min-h-dvh lg:pl-64">
+      {/* Desktop sidebar */}
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r border-line bg-ink-900/80 px-4 py-6 backdrop-blur-xl lg:flex">
+        <div className="px-2"><Logo /></div>
+        <div className="label mt-10 mb-3 px-3">Menu</div>
+        <NavItems />
+        <div className="mt-auto"><SidebarFooter /></div>
+      </aside>
+
+      {/* Mobile top bar */}
+      <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-line bg-ink-950/80 px-4 backdrop-blur-xl lg:hidden">
+        <Logo />
+        <button onClick={() => setOpen(true)} className="grid size-10 cursor-pointer place-items-center rounded-xl border border-line bg-ink-850 text-muted" aria-label="Open menu">
+          <Menu className="size-5" />
+        </button>
+      </header>
+
+      {/* Mobile drawer */}
+      <div className={`fixed inset-0 z-50 lg:hidden ${open ? '' : 'pointer-events-none'}`}>
+        <div className={`absolute inset-0 bg-ink-950/70 backdrop-blur-sm transition-opacity ${open ? 'opacity-100' : 'opacity-0'}`} onClick={() => setOpen(false)} />
+        <aside className={`absolute inset-y-0 left-0 flex w-72 max-w-[85vw] flex-col border-r border-line bg-ink-900 px-4 py-5 transition-transform duration-300 ${open ? 'translate-x-0' : '-translate-x-full'}`}>
+          <div className="flex items-center justify-between px-2">
+            <Logo />
+            <button onClick={() => setOpen(false)} className="grid size-9 cursor-pointer place-items-center rounded-lg text-muted hover:bg-ink-800" aria-label="Close menu"><X className="size-5" /></button>
+          </div>
+          <div className="label mt-8 mb-3 px-3">Menu</div>
+          <NavItems onNavigate={() => setOpen(false)} />
+          <div className="mt-auto"><SidebarFooter /></div>
+        </aside>
+      </div>
+
+      <main className="mx-auto w-full max-w-[1400px] px-4 py-8 sm:px-6 lg:px-10 lg:py-10">
+        {saveError && <div className="mb-6 rounded-xl border border-loss/30 bg-loss/10 px-4 py-3 text-sm text-loss">{saveError}</div>}
+        <Outlet />
+      </main>
+    </div>
+  );
+}
