@@ -2,41 +2,14 @@ import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Area, AreaChart, Bar, BarChart, Cell, CartesianGrid, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { Search, X, Receipt, Wallet, Trophy, Scale, PackageOpen } from 'lucide-react';
-import { money, pct, date, today, isoDay, daysBetween } from '../lib/format';
+import { money, pct, date, isoDay, daysBetween } from '../lib/format';
+import { DAY, RANGES, cumulative, monthlyBuckets, rangeStart, salesFrom, timeTicks, toSales, totals } from '../lib/pnl';
 import { CHART } from '../lib/palette';
 import { ChartTooltip, Delta, EmptyState, Kpi, Segmented, Select } from '../components/ui';
 import CardArt from '../components/CardArt';
 
-// Everything on this view comes from what you entered: sold price minus buy price, on sold cards only.
-const RANGES = { '30D': 30, '90D': 90, YTD: 'ytd', '1Y': 365, ALL: Infinity };
 const RANGE_TEXT = { '30D': 'in the last 30 days', '90D': 'in the last 90 days', YTD: 'this year', '1Y': 'in the last year', ALL: 'all time' };
 const axisTick = { fill: CHART.axis, fontSize: 11 };
-const DAY = 86400000;
-const ts = (d) => new Date(`${d}T12:00:00`).getTime();
-
-function rangeStart(range) {
-  const v = RANGES[range];
-  if (v === Infinity) return null;
-  const now = new Date(`${today()}T12:00:00`);
-  if (v === 'ytd') return `${now.getFullYear()}-01-01`;
-  return isoDay(now.getTime() - v * DAY);
-}
-
-// Evenly spaced, unique x-axis ticks: month starts for long spans, every few days for short ones.
-function timeTicks(t0, t1) {
-  const span = (t1 - t0) / DAY;
-  const out = [];
-  if (span > 120) {
-    const step = Math.max(1, Math.ceil(span / 30 / 6));
-    const d = new Date(t0);
-    d.setDate(1); d.setHours(12, 0, 0, 0); d.setMonth(d.getMonth() + 1);
-    for (; d.getTime() <= t1; d.setMonth(d.getMonth() + step)) out.push(d.getTime());
-  } else {
-    const step = Math.max(1, Math.ceil(span / 6));
-    for (let t = t0 + step * DAY; t <= t1; t += step * DAY) out.push(ts(isoDay(t)));
-  }
-  return out;
-}
 
 const SORTS = {
   newest: { label: 'Newest sale', fn: (a, b) => b.soldDate.localeCompare(a.soldDate) },
@@ -47,17 +20,7 @@ const SORTS = {
 };
 
 function CumulativeChart({ sales, start }) {
-  const data = useMemo(() => {
-    const byDay = new Map();
-    for (const s of sales) byDay.set(s.soldDate, (byDay.get(s.soldDate) || 0) + s.net);
-    const days = [...byDay.keys()].sort();
-    const first = start || days[0];
-    let run = 0;
-    const pts = [{ t: ts(first) - (start ? 0 : DAY), total: 0, day: 0 }];
-    for (const d of days) { run += byDay.get(d); pts.push({ t: ts(d), total: Math.round(run * 100) / 100, day: byDay.get(d) }); }
-    pts.push({ t: ts(today()), total: Math.round(run * 100) / 100, day: 0 });
-    return pts;
-  }, [sales, start]);
+  const data = useMemo(() => cumulative(sales, start), [sales, start]);
 
   const max = Math.max(0, ...data.map((d) => d.total));
   const min = Math.min(0, ...data.map((d) => d.total));
@@ -102,21 +65,10 @@ function CumulativeChart({ sales, start }) {
 }
 
 function MonthlyBars({ sales, start }) {
-  const data = useMemo(() => {
-    const first = (start || sales.map((s) => s.soldDate).sort()[0] || today()).slice(0, 7);
-    const now = new Date(`${today()}T12:00:00`);
-    const buckets = [];
-    for (let d = new Date(`${first}-01T12:00:00`); d <= now; d.setMonth(d.getMonth() + 1)) {
-      const key = isoDay(d).slice(0, 7);
-      buckets.push({ key, label: d.toLocaleDateString('en-US', { month: 'short', ...(d.getMonth() === 0 ? { year: '2-digit' } : {}) }), net: 0, revenue: 0, cost: 0, count: 0 });
-    }
-    for (const s of sales) {
-      const b = buckets.find((x) => x.key === s.soldDate.slice(0, 7));
-      if (!b) continue;
-      b.net += s.net; b.revenue += s.soldPrice; b.cost += s.buyPrice; b.count += 1;
-    }
-    return buckets;
-  }, [sales, start]);
+  const data = useMemo(() => monthlyBuckets(sales, start).map((b) => ({
+    ...b,
+    label: new Date(`${b.key}-01T12:00:00`).toLocaleDateString('en-US', { month: 'short', ...(b.month === 0 ? { year: '2-digit' } : {}) }),
+  })), [sales, start]);
 
   return (
     <section className="panel p-6">
@@ -276,18 +228,9 @@ export default function ProfitLoss({ cards }) {
   const [range, setRange] = useState('ALL');
   const start = rangeStart(range);
 
-  const allSales = useMemo(() => cards
-    .filter((c) => c.status === 'Sold' && c.soldPrice != null && c.soldDate)
-    .map((c) => ({ ...c, net: c.soldPrice - (c.buyPrice || 0), roi: c.buyPrice ? (c.soldPrice - c.buyPrice) / c.buyPrice : 0 })), [cards]);
-  const sales = useMemo(() => (start ? allSales.filter((s) => s.soldDate >= start) : allSales), [allSales, start]);
-
-  const t = useMemo(() => {
-    const revenue = sales.reduce((a, s) => a + s.soldPrice, 0);
-    const cost = sales.reduce((a, s) => a + (s.buyPrice || 0), 0);
-    const wins = sales.filter((s) => s.net > 0).length;
-    const losses = sales.filter((s) => s.net < 0).length;
-    return { count: sales.length, revenue, cost, net: revenue - cost, wins, losses };
-  }, [sales]);
+  const allSales = useMemo(() => toSales(cards), [cards]);
+  const sales = useMemo(() => salesFrom(allSales, start), [allSales, start]);
+  const t = useMemo(() => totals(sales), [sales]);
   const sorted = [...sales].sort((a, b) => b.net - a.net);
   const best = sorted[0], worst = sorted.at(-1);
 

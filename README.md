@@ -13,4 +13,6 @@ npm run dev
 - **Card detail**: P&L, ROI, holding period and fee-adjusted "flip math". Actions: list, mark sold, send to grading, record grades, update value, edit and delete.
 - **Add / Edit card**: form with a live preview, validation and photo upload (photos are resized before they're stored).
 
+Tests: `npm test` runs the unit tests once (Vitest); `npm run test:watch` reruns them as you edit. They cover money and date formatting, the portfolio stats and the Profit & Loss math (`src/lib/*.test.js`), and run in a US time zone so local-date bugs are caught.
+
 Demo data comes from `src/data/seed.json` (204 cards). To regenerate it, run `npm run seed`. To return to the demo data, use **Reset demo data** in the sidebar.
