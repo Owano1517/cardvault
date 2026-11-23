@@ -126,7 +126,10 @@ export function MoneyInput({ value, onChange, ...rest }) {
   return (
     <div className="relative">
       <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-sm text-dim">$</span>
-      <input type="number" inputMode="decimal" min="0" step="0.01" className="field num pl-7" value={value ?? ''} onChange={(e) => onChange(e.target.value === '' ? null : Number(e.target.value))} {...rest} />
+      <input type="number" inputMode="decimal" min="0" step="0.01" className="field num pl-7" value={value ?? ''}
+        // Scrolling the page with the pointer over a focused number box would silently change the price.
+        onWheel={(e) => e.currentTarget.blur()}
+        onChange={(e) => onChange(e.target.value === '' ? null : Number(e.target.value))} {...rest} />
     </div>
   );
 }

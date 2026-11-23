@@ -14,10 +14,12 @@
 
   --color-fg: #e8ecf5;
   --color-muted: #8b95b0;
-  --color-dim: #5c6684;
+  --color-dim: #7882a3; /* ≥4.5:1 on the page and panel backgrounds (WCAG AA for small text) */
 
   --color-accent: #7c83ff;
   --color-accent-strong: #6168f5;
+  --color-accent-fill: #565de6;       /* button background: white text at 5.1:1 */
+  --color-accent-fill-hover: #4f55d9;
   --color-gain: #16c784;
   --color-loss: #f0465a;
   --color-warn: #f5b041;
@@ -47,7 +49,7 @@
 @utility btn {
   @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-medium whitespace-nowrap transition cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-accent/25;
 }
-@utility btn-primary { @apply btn bg-accent text-white shadow-[0_8px_24px_-8px_rgb(124_131_255/0.6)] hover:bg-accent-strong; }
+@utility btn-primary { @apply btn bg-accent-fill text-white shadow-[0_8px_24px_-8px_rgb(124_131_255/0.6)] hover:bg-accent-fill-hover; }
 @utility btn-ghost { @apply btn border border-line bg-ink-800/60 text-fg hover:border-line-strong hover:bg-ink-700/60; }
 @utility btn-danger { @apply btn border border-loss/30 bg-loss/10 text-loss hover:bg-loss/20; }
 
@@ -55,3 +57,14 @@
 
 @keyframes rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 .animate-rise { animation: rise 0.35s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+
+/* Respect the system "reduce motion" setting: no entrance animations, hover lifts or sliding panels. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  .group-hover\:-translate-y-1 { translate: none !important; }
+}

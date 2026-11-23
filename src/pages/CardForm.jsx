@@ -204,7 +204,7 @@ export default function CardForm() {
                     <span className="text-xs text-dim">Drag & drop or click</span>
                   </button>
                 )}
-                <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={(e) => onPhoto(e.target.files?.[0])} />
+                <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={(e) => { onPhoto(e.target.files?.[0]); e.target.value = ''; }} />
               </div>
               <Field label="Notes">
                 <textarea className="field min-h-[140px] resize-y sm:min-h-[180px]" value={form.notes} onChange={setInput('notes')} placeholder="Centering, where you bought it, comps, cert number…" />
