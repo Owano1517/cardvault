@@ -208,7 +208,10 @@ export default function Collection() {
         <span className="flex items-center gap-1.5 text-muted">Total P&amp;L <Delta value={totalPnl} /></span>
       </div>
 
-      {filtered.length === 0 ? (
+      {cards.length === 0 ? (
+        <EmptyState icon={PackageOpen} title="Your vault is empty" body="Add a card you own, have listed or have sold to start tracking it."
+          action={<Link to="/add" className="btn-primary"><Plus className="size-4" />Add your first card</Link>} />
+      ) : filtered.length === 0 ? (
         <EmptyState icon={PackageOpen} title="No cards match" body="Try a different search or loosen your filters."
           action={<button onClick={clearFilters} className="btn-ghost">Clear filters</button>} />
       ) : view === 'grid' ? (

@@ -1,13 +1,13 @@
 import { useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Area, ComposedChart, Bar, BarChart, Cell, CartesianGrid, Line, Pie, PieChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import { Plus, TrendingUp, TrendingDown, ChevronRight, Timer, Target, Tag, Hourglass } from 'lucide-react';
+import { Plus, TrendingUp, TrendingDown, ChevronRight, Timer, Target, Tag, Hourglass, Layers } from 'lucide-react';
 import { useCards } from '../lib/store';
 import { allocation, monthlyFlips, portfolioSeries, summarize } from '../lib/stats';
 import { pnl } from '../lib/cards';
 import { money, pct, date, isoDay, cardSubtitle } from '../lib/format';
 import { CHART, SPORT_COLOR } from '../lib/palette';
-import { ChartTooltip, Delta, Kpi, PageHeader, Segmented, useTitle } from '../components/ui';
+import { ChartTooltip, Delta, EmptyState, Kpi, PageHeader, Segmented, useTitle } from '../components/ui';
 import CardArt from '../components/CardArt';
 import ProfitLoss from './ProfitLoss';
 
@@ -183,7 +183,8 @@ function CardRow({ c, right }) {
 function Movers({ cards }) {
   const [mode, setMode] = useState('gainers');
   const list = useMemo(() => {
-    const held = cards.filter((c) => c.status !== 'Sold').map((c) => ({ c, p: pnl(c) }));
+    const held = cards.filter((c) => c.status !== 'Sold').map((c) => ({ c, p: pnl(c) }))
+      .filter(({ p }) => (mode === 'gainers' ? p.diff > 0 : p.diff < 0));
     held.sort((a, b) => (mode === 'gainers' ? b.p.diff - a.p.diff : a.p.diff - b.p.diff));
     return held.slice(0, 6);
   }, [cards, mode]);
@@ -203,6 +204,7 @@ function Movers({ cards }) {
         {list.map(({ c, p }) => (
           <CardRow key={c.id} c={c} right={<><div className="num text-sm font-medium">{money(p.value)}</div><Delta value={p.diff} percent={p.pct} /></>} />
         ))}
+        {!list.length && <p className="px-2 py-8 text-center text-sm text-muted">{mode === 'gainers' ? 'None of the cards you hold are worth more than you paid yet.' : 'None of the cards you hold are worth less than you paid.'}</p>}
       </div>
     </section>
   );
@@ -224,19 +226,34 @@ function RecentSales({ cards }) {
           const p = pnl(c);
           return <CardRow key={c.id} c={c} right={<><div className="num text-sm font-medium">{money(c.soldPrice)}</div><div className="flex items-center justify-end gap-2"><span className="text-[11px] text-dim">{date(c.soldDate, { month: 'short', day: 'numeric' })}</span><Delta percent={p.pct} /></div></>} />;
         })}
+        {!list.length && <p className="px-2 py-8 text-center text-sm text-muted">No sales yet. Use <span className="text-fg">Mark sold</span> on a card when it sells.</p>}
       </div>
     </section>
   );
 }
 
 export default function Dashboard() {
-  const { cards } = useCards();
+  const { cards, resetDemo } = useCards();
   const s = useMemo(() => summarize(cards), [cards]);
   const greeting = new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
   const [params, setParams] = useSearchParams();
   const view = params.get('view') === 'pnl' ? 'pnl' : 'portfolio';
   useTitle(view === 'pnl' ? 'Profit & Loss' : 'Dashboard');
   const setView = (v) => setParams(v === 'pnl' ? { view: 'pnl' } : {}, { replace: true });
+
+  if (!cards.length) {
+    return (
+      <div className="animate-rise space-y-6">
+        <PageHeader title="Dashboard" subtitle={`${greeting} · your vault is empty`} />
+        <EmptyState icon={Layers} title="Start your vault"
+          body="Add the first card you own or flipped. Your portfolio value, profit and loss, and charts fill in as you add cards."
+          action={<div className="flex flex-wrap justify-center gap-2">
+            <Link to="/add" className="btn-primary"><Plus className="size-4" />Add your first card</Link>
+            <button onClick={resetDemo} className="btn-ghost">Explore with demo data</button>
+          </div>} />
+      </div>
+    );
+  }
 
   return (
     <div className="animate-rise space-y-6">

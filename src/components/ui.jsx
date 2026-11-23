@@ -190,6 +190,7 @@ export function EmptyState({ icon: Icon, title, body, action }) {
 export function Combobox({ value, onChange, options, className = '', ...rest }) {
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
+  const listId = useId();
   const q = (value || '').toLowerCase();
   const matches = options.filter((o) => o.toLowerCase().includes(q) && o.toLowerCase() !== q).slice(0, 8);
   const show = open && matches.length > 0;
@@ -197,7 +198,8 @@ export function Combobox({ value, onChange, options, className = '', ...rest }) 
   return (
     <div className="relative">
       <input {...rest} value={value} autoComplete="off" className={`field ${className}`}
-        role="combobox" aria-expanded={show} aria-autocomplete="list"
+        role="combobox" aria-expanded={show} aria-autocomplete="list" aria-controls={listId}
+        aria-activedescendant={show ? `${listId}-${active}` : undefined}
         onChange={(e) => { onChange(e.target.value); setOpen(true); setActive(0); }}
         onFocus={() => setOpen(true)}
         onBlur={() => setTimeout(() => setOpen(false), 120)}
@@ -209,9 +211,9 @@ export function Combobox({ value, onChange, options, className = '', ...rest }) 
           else if (e.key === 'Escape') setOpen(false);
         }} />
       {show && (
-        <ul role="listbox" className="absolute inset-x-0 top-full z-20 mt-1.5 max-h-64 overflow-auto rounded-xl border border-line-strong bg-ink-850 p-1 shadow-2xl">
+        <ul id={listId} role="listbox" className="absolute inset-x-0 top-full z-20 mt-1.5 max-h-64 overflow-auto rounded-xl border border-line-strong bg-ink-850 p-1 shadow-2xl">
           {matches.map((o, i) => (
-            <li key={o} role="option" aria-selected={i === active} onMouseDown={(e) => { e.preventDefault(); choose(o); }} onMouseEnter={() => setActive(i)}
+            <li key={o} id={`${listId}-${i}`} role="option" aria-selected={i === active} onMouseDown={(e) => { e.preventDefault(); choose(o); }} onMouseEnter={() => setActive(i)}
               className={`cursor-pointer rounded-lg px-3 py-2 text-sm ${i === active ? 'bg-ink-700 text-fg' : 'text-muted'}`}>{o}</li>
           ))}
         </ul>
