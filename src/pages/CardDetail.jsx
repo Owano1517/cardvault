@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, Pencil, Trash2, Tag, Award, CircleDollarSign, Undo2, RefreshCw, Calendar, Clock, StickyNote } from 'lucide-react';
 import { useCards } from '../lib/store';
-import { GRADES, heldDays, isGraded, pnl } from '../lib/cards';
+import { annualized, GRADES, heldDays, isGraded, pnl } from '../lib/cards';
 import { money, pct, date, today, cardSubtitle } from '../lib/format';
 import { Delta, Field, GradeBadge, Modal, MoneyInput, Select, StatusBadge, useTitle } from '../components/ui';
 import CardArt from '../components/CardArt';
@@ -211,7 +211,7 @@ export default function CardDetail() {
                 ? <Stat label="Sold" icon={Calendar} value={money(card.soldPrice)} sub={date(card.soldDate)} />
                 : <Stat label="Asking" icon={Tag} value={money(card.askingPrice)} sub={card.askingPrice ? `${pct((card.askingPrice - card.buyPrice) / card.buyPrice)} vs cost` : 'Not listed'} />}
               <Stat label={card.status === 'Sold' ? 'Held for' : 'Held'} icon={Clock} value={`${days} days`} sub={p.diff && days ? `${money(p.diff / Math.max(1, days / 30), { sign: true })}/mo` : '—'} />
-              <Stat label="ROI" icon={RefreshCw} value={<span className={p.pct >= 0 ? 'text-gain' : 'text-loss'}>{pct(p.pct)}</span>} sub={days >= 30 ? `${pct(Math.pow(1 + p.pct, 365 / days) - 1, { digits: 0 })} annualized` : 'Under 30 days'} />
+              <Stat label="ROI" icon={RefreshCw} value={<span className={p.pct >= 0 ? 'text-gain' : 'text-loss'}>{pct(p.pct)}</span>} sub={annualized(p.pct, days)} />
             </div>
 
             <div className="mt-6 flex flex-wrap gap-2 border-t border-line pt-5">

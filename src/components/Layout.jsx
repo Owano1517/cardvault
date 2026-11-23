@@ -1,5 +1,6 @@
 import { Suspense, useEffect, useRef, useState } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
+import { useScrollRestoration } from '../lib/entryState';
 import { LayoutDashboard, Layers, PlusCircle, Menu, X, RotateCcw } from 'lucide-react';
 import { useCards } from '../lib/store';
 import { summarize } from '../lib/stats';
@@ -77,7 +78,8 @@ export default function Layout() {
   const { saveError, loadNotice, dismissNotice } = useCards();
   const menuBtn = useRef(null);
   const drawer = useRef(null);
-  useEffect(() => { window.scrollTo(0, 0); setOpen(false); }, [pathname]);
+  useEffect(() => { setOpen(false); }, [pathname]);
+  useScrollRestoration();
 
   // Phone menu: focus moves in when it opens, Escape closes it, the page behind doesn't scroll,
   // and focus returns to the menu button. When closed it's `inert`, so Tab skips it.

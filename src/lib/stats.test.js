@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { pnl, valueOf } from './cards';
+import { annualized, pnl, valueOf } from './cards';
 import { allocation, monthlyFlips, portfolioSeries, summarize } from './stats';
 
 afterEach(() => vi.useRealTimers());
@@ -21,6 +21,19 @@ describe('valueOf / pnl', () => {
   });
   it('does not divide by a $0 cost', () => {
     expect(pnl(card({ buyPrice: 0, marketValue: 10 })).pct).toBe(0);
+  });
+});
+
+describe('annualized ROI label', () => {
+  it('does not annualize short holds (a +81% flip in 33 days showed as +72,437%)', () => {
+    expect(annualized(0.814, 33)).toBe('Held under 90 days');
+  });
+  it('annualizes longer holds', () => {
+    expect(annualized(0.762, 543)).toBe('+46% annualized');
+    expect(annualized(-0.2, 365)).toBe('−20% annualized');
+  });
+  it('caps absurd figures', () => {
+    expect(annualized(5, 90)).toBe('Over +999% annualized');
   });
 });
 

@@ -1,15 +1,18 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, ImagePlus, Trash2, Check } from 'lucide-react';
 import { useCards } from '../lib/store';
 import { GRADES, SPORTS, STATUSES } from '../lib/cards';
 import { money, today } from '../lib/format';
-import { Combobox, Delta, Field, MoneyInput, PageHeader, Segmented, Select, useTitle } from '../components/ui';
+import { Combobox, Delta, Field, Modal, MoneyInput, PageHeader, Segmented, Select, useTitle } from '../components/ui';
 import CardArt from '../components/CardArt';
 import NotFound from './NotFound';
 
 const SET_SUGGESTIONS = ['Panini Prizm', 'Panini Select', 'Donruss Optic', 'Panini Mosaic', 'Panini Contenders', 'National Treasures', 'Topps Chrome', 'Topps Chrome Update', 'Bowman Chrome', 'Bowman Draft', "Bowman's Best", 'Topps Finest', 'Topps Series 1'];
 const PARALLEL_SUGGESTIONS = ['Base', 'Silver', 'Holo', 'Refractor', 'Prism Refractor', 'Hyper', 'Green /99', 'Blue /199', 'Orange /49', 'Gold /10', 'Black 1/1', 'Superfractor 1/1', '1st Bowman Chrome', 'Rookie Ticket Auto'];
+
+// Fields in the order they appear, so a failed save can jump to the first one that needs fixing.
+const FIELD_ORDER = ['player', 'year', 'set', 'buyPrice', 'buyDate', 'askingPrice', 'soldPrice', 'soldDate'];
 
 const EMPTY = {
   player: '', year: String(new Date().getFullYear()), set: '', cardNumber: '', parallel: 'Base', sport: 'Basketball',
@@ -72,7 +75,9 @@ export default function CardForm() {
   // Go back if we came from inside the app; if the form was opened directly, don't leave the app.
   const goBack = () => (window.history.state?.idx > 0 ? nav(-1) : nav(existing ? `/card/${existing.id}` : '/collection', { replace: true }));
   const fileRef = useRef(null);
-  const [form, setForm] = useState(() => ({ ...EMPTY, ...(existing || {}) }));
+  const formRef = useRef(null);
+  const [initial] = useState(() => ({ ...EMPTY, ...(existing || {}) }));
+  const [form, setForm] = useState(initial);
   const [touched, setTouched] = useState(false);
   const [photoError, setPhotoError] = useState(null);
   const [dragging, setDragging] = useState(false);
@@ -94,6 +99,30 @@ export default function CardForm() {
     return e;
   }, [form]);
 
+  // Leaving with unsaved changes (Cancel, any link in the app, reloading or closing the tab) asks first.
+  const dirty = JSON.stringify(form) !== JSON.stringify(initial);
+  const [leaving, setLeaving] = useState(null); // where to go if the changes are discarded
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (e) => e.preventDefault();
+    const onClick = (e) => {
+      const a = e.target.closest?.('a[href]');
+      if (!a || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || a.target === '_blank') return;
+      const url = new URL(a.href);
+      if (url.origin !== window.location.origin || url.pathname === window.location.pathname) return;
+      e.preventDefault();
+      e.stopPropagation(); // runs before the router's own click handling, so the link doesn't navigate
+      setLeaving(url.pathname + url.search);
+    };
+    window.addEventListener('beforeunload', warn);
+    document.addEventListener('click', onClick, true);
+    return () => {
+      window.removeEventListener('beforeunload', warn);
+      document.removeEventListener('click', onClick, true);
+    };
+  }, [dirty]);
+  const discard = () => { const to = leaving; setLeaving(null); to === 'back' ? goBack() : nav(to); };
+
   if (id && !existing) return <NotFound title="Card not found" />;
 
   const onPhoto = async (file) => {
@@ -105,7 +134,8 @@ export default function CardForm() {
   const submit = (e) => {
     e.preventDefault();
     setTouched(true);
-    if (Object.keys(errors).length) return;
+    const first = FIELD_ORDER.find((k) => errors[k]);
+    if (first) return formRef.current?.querySelector(`[name="${first}"]`)?.focus();
     const card = {
       ...form,
       player: form.player.trim(), set: form.set.trim(), year: form.year.trim(), cardNumber: form.cardNumber.trim(),
@@ -123,6 +153,7 @@ export default function CardForm() {
 
   const err = (k) => touched && errors[k] && <span className="mt-1.5 block text-xs text-loss">{errors[k]}</span>;
   const errCls = (k) => (touched && errors[k] ? '!border-loss/60' : '');
+  const bad = (k) => ({ name: k, 'aria-invalid': touched && !!errors[k] });
   const value = form.status === 'Sold' ? form.soldPrice : form.marketValue ?? form.askingPrice;
   const diff = value != null && form.buyPrice != null ? value - form.buyPrice : null;
 
@@ -131,14 +162,14 @@ export default function CardForm() {
       <Link to={existing ? `/card/${existing.id}` : '/collection'} className="mb-6 inline-flex items-center gap-1.5 text-sm text-muted transition hover:text-fg"><ArrowLeft className="size-4" />{existing ? 'Back to card' : 'Collection'}</Link>
       <PageHeader title={existing ? 'Edit card' : 'Add a card'} subtitle={existing ? `${existing.year} ${existing.set} ${existing.player}` : 'Log a new pickup. Cost, comps and status drive your P&L.'} />
 
-      <form onSubmit={submit} noValidate className="grid gap-8 lg:grid-cols-[1fr_320px] xl:grid-cols-[1fr_360px]">
+      <form ref={formRef} onSubmit={submit} noValidate className="grid gap-8 lg:grid-cols-[1fr_320px] xl:grid-cols-[1fr_360px]">
         <div className="min-w-0 space-y-6">
           <Section title="Card" desc="What exactly is it? Be specific — parallels and numbering drive value.">
             <div className="grid gap-4 sm:grid-cols-6">
-              <Field label="Player" className="sm:col-span-4"><input className={`field ${errCls('player')}`} value={form.player} onChange={setInput('player')} placeholder="e.g. Victor Wembanyama" autoFocus={!existing} />{err('player')}</Field>
-              <Field label="Year / season" className="sm:col-span-2"><input className={`field ${errCls('year')}`} value={form.year} onChange={setInput('year')} placeholder="2023-24" />{err('year')}</Field>
+              <Field label="Player" className="sm:col-span-4"><input {...bad('player')} className={`field ${errCls('player')}`} value={form.player} onChange={setInput('player')} placeholder="e.g. Victor Wembanyama" autoFocus={!existing} />{err('player')}</Field>
+              <Field label="Year / season" className="sm:col-span-2"><input {...bad('year')} className={`field ${errCls('year')}`} value={form.year} onChange={setInput('year')} placeholder="2023-24" />{err('year')}</Field>
               <Field label="Set" className="sm:col-span-4">
-                <Combobox className={errCls('set')} value={form.set} onChange={set('set')} options={SET_SUGGESTIONS} placeholder="Panini Prizm" />{err('set')}
+                <Combobox {...bad('set')} className={errCls('set')} value={form.set} onChange={set('set')} options={SET_SUGGESTIONS} placeholder="Panini Prizm" />{err('set')}
               </Field>
               <Field label="Card #" className="sm:col-span-2"><input className="field" value={form.cardNumber} onChange={setInput('cardNumber')} placeholder="275" /></Field>
               <Field label="Parallel" className="sm:col-span-3">
@@ -157,8 +188,8 @@ export default function CardForm() {
 
           <Section title="Purchase" desc="Your cost basis. Include fees and shipping if you want true P&L.">
             <div className="grid gap-4 sm:grid-cols-3">
-              <Field label="Buy price"><MoneyInput value={form.buyPrice} onChange={set('buyPrice')} placeholder="0.00" className={`field num pl-7 ${errCls('buyPrice')}`} />{err('buyPrice')}</Field>
-              <Field label="Buy date"><input type="date" className={`field ${errCls('buyDate')}`} value={form.buyDate || ''} max={today()} onChange={setInput('buyDate')} />{err('buyDate')}</Field>
+              <Field label="Buy price"><MoneyInput {...bad('buyPrice')} value={form.buyPrice} onChange={set('buyPrice')} placeholder="0.00" className={`field num pl-7 ${errCls('buyPrice')}`} />{err('buyPrice')}</Field>
+              <Field label="Buy date"><input type="date" {...bad('buyDate')} className={`field ${errCls('buyDate')}`} value={form.buyDate || ''} max={today()} onChange={setInput('buyDate')} />{err('buyDate')}</Field>
               <Field label="Current market value" hint="From recent sold comps"><MoneyInput value={form.marketValue} onChange={set('marketValue')} placeholder="Optional" /></Field>
             </div>
           </Section>
@@ -166,7 +197,7 @@ export default function CardForm() {
           <Section title="Status" desc="Where is this card in your flip cycle?">
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
               {STATUSES.map((s) => (
-                <button key={s} type="button" onClick={() => set('status')(s)}
+                <button key={s} type="button" aria-pressed={form.status === s} onClick={() => set('status')(s)}
                   className={`cursor-pointer rounded-xl border px-3 py-3 text-sm font-medium transition ${form.status === s ? 'border-accent/60 bg-accent/10 text-fg ring-4 ring-accent/10' : 'border-line bg-ink-900 text-muted hover:border-line-strong hover:text-fg'}`}>
                   {s}
                 </button>
@@ -174,11 +205,11 @@ export default function CardForm() {
             </div>
             {(form.status === 'Listed' || form.status === 'Sold') && (
               <div className="mt-5 grid gap-4 sm:grid-cols-3">
-                <Field label="Asking price"><MoneyInput value={form.askingPrice} onChange={set('askingPrice')} placeholder="0.00" className={`field num pl-7 ${errCls('askingPrice')}`} />{err('askingPrice')}</Field>
+                <Field label="Asking price"><MoneyInput {...bad('askingPrice')} value={form.askingPrice} onChange={set('askingPrice')} placeholder="0.00" className={`field num pl-7 ${errCls('askingPrice')}`} />{err('askingPrice')}</Field>
                 {form.status === 'Sold' && (
                   <>
-                    <Field label="Sold price"><MoneyInput value={form.soldPrice} onChange={set('soldPrice')} placeholder="0.00" className={`field num pl-7 ${errCls('soldPrice')}`} />{err('soldPrice')}</Field>
-                    <Field label="Sold date"><input type="date" className={`field ${errCls('soldDate')}`} value={form.soldDate || ''} max={today()} onChange={setInput('soldDate')} />{err('soldDate')}</Field>
+                    <Field label="Sold price"><MoneyInput {...bad('soldPrice')} value={form.soldPrice} onChange={set('soldPrice')} placeholder="0.00" className={`field num pl-7 ${errCls('soldPrice')}`} />{err('soldPrice')}</Field>
+                    <Field label="Sold date"><input type="date" {...bad('soldDate')} className={`field ${errCls('soldDate')}`} value={form.soldDate || ''} max={today()} onChange={setInput('soldDate')} />{err('soldDate')}</Field>
                   </>
                 )}
               </div>
@@ -225,12 +256,20 @@ export default function CardForm() {
             </div>
             <div className="mt-6 flex flex-col gap-2">
               <button type="submit" className="btn-primary w-full">{existing ? 'Save changes' : 'Add to vault'}</button>
-              <button type="button" onClick={goBack} className="btn-ghost w-full">Cancel</button>
+              <button type="button" onClick={() => (dirty ? setLeaving('back') : goBack())} className="btn-ghost w-full">Cancel</button>
             </div>
             {touched && Object.keys(errors).length > 0 && <p className="mt-3 text-center text-xs text-loss">Fix {Object.keys(errors).length} field{Object.keys(errors).length > 1 ? 's' : ''} above to continue.</p>}
           </div>
         </aside>
       </form>
+
+      <Modal open={leaving != null} onClose={() => setLeaving(null)} title="Discard changes?"
+        footer={<>
+          <button onClick={() => setLeaving(null)} className="btn-ghost">Keep editing</button>
+          <button onClick={discard} className="btn-danger">Discard</button>
+        </>}>
+        <p className="text-sm text-muted">{existing ? 'Your edits to this card haven’t been saved.' : 'This card hasn’t been added to your vault yet.'} If you leave now, what you’ve entered will be lost.</p>
+      </Modal>
     </div>
   );
 }

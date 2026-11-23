@@ -45,6 +45,7 @@
 @utility label { @apply text-[11px] font-medium uppercase tracking-[0.08em] text-dim; }
 @utility field {
   @apply w-full rounded-xl border border-line bg-ink-900 px-3.5 py-2.5 text-sm text-fg placeholder:text-dim outline-none transition focus:border-accent/70 focus:ring-4 focus:ring-accent/15;
+  scroll-margin-top: 6rem; /* when a failed save jumps here, keep the label clear of the phone header */
 }
 @utility btn {
   @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-medium whitespace-nowrap transition cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-accent/25;

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useEntryState } from '../lib/entryState';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Search, LayoutGrid, List, Plus, ArrowUp, ArrowDown, PackageOpen, X } from 'lucide-react';
 import { useCards } from '../lib/store';
@@ -69,7 +70,7 @@ function GridView({ cards }) {
 
 const DOT = { Owned: 'bg-accent', Listed: 'bg-warn', Grading: 'bg-sky-300', Sold: 'bg-gain' };
 function StatusDot({ status }) {
-  return <span title={status} className={`size-2 shrink-0 rounded-full ${DOT[status]}`} />;
+  return <span title={status} className={`size-2 shrink-0 rounded-full ${DOT[status]}`}><span className="sr-only">{status}</span></span>;
 }
 
 function TableView({ cards, sortKey, sortDir, onSort }) {
@@ -132,11 +133,15 @@ export default function Collection() {
   const [grade, setGrade] = useParam(params, setParams, 'grade', 'All');
   const [sort, setSort] = useParam(params, setParams, 'sort', 'recent');
   const [view, setView] = useState(() => { try { return localStorage.getItem('cardvault.view') || 'grid'; } catch { return 'grid'; } });
-  const [colSort, setColSort] = useState(null); // { key, dir } for table header sorting
-  const [limit, setLimit] = useState(PAGE);
+  // Remembered per history entry, so opening a card and pressing Back keeps your place.
+  const [colSort, setColSort] = useEntryState('colSort', null); // { key, dir } for table header sorting
+  const [limit, setLimit] = useEntryState('limit', PAGE);
+  // New search or filters start again from the first page (but coming Back doesn't).
+  const filterKey = [q, sport, status, grade, sort].join('|');
+  const [seenFilters, setSeenFilters] = useState(filterKey);
+  if (seenFilters !== filterKey) { setSeenFilters(filterKey); setLimit(PAGE); }
 
   useEffect(() => { try { localStorage.setItem('cardvault.view', view); } catch { /* ignore */ } }, [view]);
-  useEffect(() => setLimit(PAGE), [q, sport, status, grade, sort]);
 
   const filtered = useMemo(() => {
     const terms = q.toLowerCase().split(/\s+/).filter(Boolean);

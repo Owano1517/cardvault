@@ -1,4 +1,4 @@
-import { daysBetween, today } from './format';
+import { daysBetween, pct, today } from './format';
 
 export const STATUSES = ['Owned', 'Listed', 'Grading', 'Sold'];
 export const SPORTS = ['Basketball', 'Football', 'Baseball'];
@@ -16,3 +16,12 @@ export function pnl(c) {
 export const heldDays = (c) => daysBetween(c.buyDate, c.soldDate || today());
 
 export const isGraded = (c) => c.condition && c.condition !== 'Raw';
+
+// Annualizing a short hold turns a quick +80% flip into "+72,000% a year", so only do it
+// once a card has been held long enough for the figure to mean something.
+const MIN_ANNUALIZE_DAYS = 90;
+export function annualized(roi, days) {
+  if (days < MIN_ANNUALIZE_DAYS) return `Held under ${MIN_ANNUALIZE_DAYS} days`;
+  const a = Math.pow(1 + roi, 365 / days) - 1;
+  return a > 9.99 ? 'Over +999% annualized' : `${pct(a, { digits: 0 })} annualized`;
+}
