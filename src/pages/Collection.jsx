@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useEntryState } from '../lib/entryState';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { Search, LayoutGrid, List, Plus, ArrowUp, ArrowDown, PackageOpen, X } from 'lucide-react';
+import { Search, LayoutGrid, List, Plus, ArrowUp, ArrowDown, PackageOpen, X, FileDown } from 'lucide-react';
 import { useCards } from '../lib/store';
 import { SPORTS, STATUSES, pnl } from '../lib/cards';
-import { money, date, cardSubtitle } from '../lib/format';
+import { money, date, cardSubtitle, today } from '../lib/format';
+import { downloadFile, toCsv } from '../lib/backup';
 import { summarize } from '../lib/stats';
 import { Delta, EmptyState, GradeBadge, PageHeader, Segmented, Select, StatusBadge, useTitle } from '../components/ui';
 import CardArt from '../components/CardArt';
@@ -168,11 +169,18 @@ export default function Collection() {
 
   // Clears search and filters but keeps the chosen sort order.
   const clearFilters = () => setParams(sort === 'recent' ? {} : { sort }, { replace: true });
+  // A leading byte-order mark makes Excel read names like "Dončić" correctly.
+  const exportCsv = () => downloadFile(`cardvault-${activeFilters ? 'filtered' : 'collection'}-${today()}.csv`, `\uFEFF${toCsv(filtered)}`, 'text/csv;charset=utf-8');
   const onColSort = (key) => setColSort((cs) => (cs?.key === key ? (cs.dir === 'desc' ? { key, dir: 'asc' } : null) : { key, dir: 'desc' }));
 
   return (
     <div className="animate-rise">
       <PageHeader title="Collection" subtitle="Every card you own, have listed, or have flipped.">
+        {filtered.length > 0 && (
+          <button onClick={exportCsv} className="btn-ghost" title="Download the cards shown below as a spreadsheet">
+            <FileDown className="size-4" />Export CSV
+          </button>
+        )}
         <Link to="/add" className="btn-primary"><Plus className="size-4" />Add card</Link>
       </PageHeader>
 

@@ -89,7 +89,7 @@ function ActionModal({ action, card, onClose }) {
     onClose();
   };
 
-  const invalid = (action === 'list' && !(form.askingPrice > 0)) || (action === 'sell' && (!(form.soldPrice > 0) || !form.soldDate || form.soldDate < card.buyDate)) || ((action === 'value' || action === 'graded') && !(form.marketValue >= 0));
+  const invalid = (action === 'list' && !(form.askingPrice > 0)) || (action === 'sell' && (!(form.soldPrice > 0) || !form.soldDate || form.soldDate < card.buyDate || form.soldDate > today())) || ((action === 'value' || action === 'graded') && !(form.marketValue >= 0));
   const profit = action === 'sell' && form.soldPrice ? form.soldPrice - card.buyPrice : null;
 
   return (
@@ -107,6 +107,7 @@ function ActionModal({ action, card, onClose }) {
               <Field label="Sold date"><input type="date" className="field" value={form.soldDate} min={card.buyDate} max={today()} onChange={(e) => set('soldDate')(e.target.value)} /></Field>
             </div>
             {form.soldDate && form.soldDate < card.buyDate && <p className="-mt-1 text-xs text-loss">Sold date can’t be before you bought it ({date(card.buyDate)}).</p>}
+            {form.soldDate > today() && <p className="-mt-1 text-xs text-loss">Sold date can’t be in the future.</p>}
             {profit != null && (
               <div className="flex items-center justify-between rounded-xl border border-line bg-ink-900/60 px-4 py-3 text-sm">
                 <span className="text-muted">Gross profit</span><Delta value={profit} percent={profit / card.buyPrice} size="lg" />
@@ -183,13 +184,13 @@ export default function CardDetail() {
               {card.auto && <span className="rounded-md bg-ink-700 px-1.5 py-0.5 text-[11px] font-semibold text-fg">AUTO</span>}
             </div>
             <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">{card.player}</h1>
-            <p className="mt-2 text-muted">{card.year} {card.set} · {cardSubtitle(card)}</p>
+            <p className="mt-2 text-muted">{[`${card.year} ${card.set}`, cardSubtitle(card)].filter(Boolean).join(' · ')}</p>
           </div>
 
           <section className="panel p-6">
             <div className="flex flex-col gap-6 sm:flex-row sm:items-end sm:justify-between">
               <div>
-                <div className="label">{card.status === 'Sold' ? 'Sold for' : card.status === 'Listed' ? 'Market value' : 'Market value'}</div>
+                <div className="label">{card.status === 'Sold' ? 'Sold for' : 'Market value'}</div>
                 <div className="num mt-2 text-4xl font-semibold tracking-tight">{money(p.value)}</div>
                 <div className="mt-2 flex items-center gap-2 text-sm">
                   <Delta value={p.diff} percent={p.pct} size="lg" pill />
@@ -247,7 +248,7 @@ export default function CardDetail() {
                 {related.map((c) => (
                   <Link key={c.id} to={`/card/${c.id}`} className="group">
                     <div className="transition duration-300 group-hover:-translate-y-1"><CardArt uniform card={c} /></div>
-                    <div className="mt-2 truncate text-xs text-muted">{c.year} · {c.parallel}</div>
+                    <div className="mt-2 truncate text-xs text-muted">{[c.year, c.parallel].filter(Boolean).join(' · ')}</div>
                     <div className="num text-xs font-medium">{money(pnl(c).value)}</div>
                   </Link>
                 ))}

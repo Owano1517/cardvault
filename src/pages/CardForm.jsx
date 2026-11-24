@@ -92,10 +92,12 @@ export default function CardForm() {
     if (!form.set.trim()) e.set = 'Set is required';
     if (!(form.buyPrice >= 0) || form.buyPrice === null) e.buyPrice = 'Enter what you paid';
     if (!form.buyDate) e.buyDate = 'Required';
+    else if (form.buyDate > today()) e.buyDate = 'Can’t be in the future';
     if (form.status === 'Listed' && !(form.askingPrice > 0)) e.askingPrice = 'Set an asking price';
     if (form.status === 'Sold' && !(form.soldPrice > 0)) e.soldPrice = 'Enter the sale price';
     if (form.status === 'Sold' && !form.soldDate) e.soldDate = 'Required';
     if (form.status === 'Sold' && form.soldDate && form.buyDate && form.soldDate < form.buyDate) e.soldDate = 'Can’t be before purchase';
+    if (form.status === 'Sold' && form.soldDate > today()) e.soldDate = 'Can’t be in the future';
     return e;
   }, [form]);
 
