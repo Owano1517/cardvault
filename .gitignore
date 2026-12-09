@@ -3,3 +3,4 @@ dist
 
 # Local editor/agent settings
 .claude/
+*.local

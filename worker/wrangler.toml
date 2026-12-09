@@ -1,0 +1,9 @@
+# CardVault scan server: forwards card photos to CardSight AI so the API key never ships in the app.
+# Deploy:  npx wrangler deploy        Key:  npx wrangler secret put CARDSIGHT_API_KEY
+name = "cardvault-scan"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+
+[vars]
+# Sites allowed to use this server (comma-separated).
+ALLOWED_ORIGINS = "https://owano1517.github.io,http://localhost:5179,http://localhost:5181"

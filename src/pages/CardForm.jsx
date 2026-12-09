@@ -7,6 +7,8 @@ import { money, today } from '../lib/format';
 import { Combobox, Delta, Field, Modal, MoneyInput, PageHeader, Segmented, Select, useTitle } from '../components/ui';
 import CardArt from '../components/CardArt';
 import { parseCardText } from '../lib/scan';
+import { IDENTIFY_URL, bestMatch, describeMatch, identifyPhoto, matchToFields } from '../lib/identify';
+import CameraScanner from '../components/CameraScanner';
 import NotFound from './NotFound';
 
 const SET_SUGGESTIONS = ['Panini Prizm', 'Panini Select', 'Donruss Optic', 'Panini Mosaic', 'Panini Contenders', 'National Treasures', 'Topps Chrome', 'Topps Chrome Update', 'Bowman Chrome', 'Bowman Draft', "Bowman's Best", 'Topps Finest', 'Topps Series 1'];
@@ -69,37 +71,43 @@ function Toggle({ checked, onChange, label }) {
 
 const FIELD_NAMES = { player: 'Player', year: 'Year', set: 'Set', cardNumber: 'Card #', parallel: 'Parallel', condition: 'Grade', sport: 'Sport', rookie: 'Rookie', auto: 'Auto' };
 
-function ScanPanel({ scan, onFile }) {
-  const input = useRef(null);
+function ScanPanel({ scan, onOpen }) {
   const working = scan.status === 'working';
   const pct = Math.round((scan.progress || 0) * 100);
+  const busy = scan.stage === 'matching' ? 'Looking up card…' : scan.stage === 'reading' ? `Reading… ${pct}%` : 'Getting ready…';
   return (
     <section className="panel p-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h2 className="flex items-center gap-2 font-semibold"><ScanLine className="size-4 text-accent" />Scan a card</h2>
-          <p className="mt-0.5 text-xs text-muted">Take a photo of the back or the slab label and we’ll fill in what we can read. The photo stays on your device.</p>
+          <p className="mt-0.5 text-xs text-muted">Scan the front, then the back, and we’ll look the card up and fill in the details. Works on slabs too.</p>
         </div>
-        <button type="button" disabled={working} onClick={() => input.current?.click()} className="btn-primary shrink-0">
+        <button type="button" disabled={working} onClick={onOpen} className="btn-primary shrink-0">
           {working ? <Loader2 className="size-4 animate-spin" /> : <ScanLine className="size-4" />}
-          {working ? (scan.stage === 'reading' ? `Reading… ${pct}%` : 'Getting ready…') : scan.status === 'done' ? 'Scan again' : 'Scan card'}
+          {working ? busy : scan.status === 'done' ? 'Scan again' : 'Scan card'}
         </button>
-        <input ref={input} type="file" accept="image/*" className="hidden" aria-label="Card photo to scan"
-          onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) onFile(f); }} />
       </div>
       <div aria-live="polite">
         {working && scan.stage === 'loading' && <p className="mt-4 text-xs text-dim">The first scan downloads the card reader (a few MB). After that it starts right away.</p>}
+        {scan.status === 'done' && scan.match && (
+          <p className="mt-4 rounded-xl border border-gain/30 bg-gain/10 px-4 py-3 text-sm">
+            Found <span className="font-medium">{scan.match}</span> in the card database{scan.confidence === 'Medium' ? ' (a likely match: double-check it)' : ''}.
+          </p>
+        )}
         {scan.status === 'done' && (scan.filled.length ? (
-          <p className="mt-4 rounded-xl border border-accent/30 bg-accent/10 px-4 py-3 text-sm">
-            Filled <span className="font-medium">{scan.filled.map((k) => FIELD_NAMES[k]).join(', ')}</span> from the photo. Check them before saving: scanning isn’t perfect.
+          <p className="mt-3 rounded-xl border border-accent/30 bg-accent/10 px-4 py-3 text-sm">
+            Filled <span className="font-medium">{scan.filled.map((k) => FIELD_NAMES[k]).join(', ')}</span>. Check them before saving.
           </p>
         ) : (
-          <p className="mt-4 rounded-xl border border-warn/30 bg-warn/10 px-4 py-3 text-sm text-warn">
-            {scan.found ? 'The details we read matched what you’d already entered, so nothing changed.' : 'Couldn’t pick out any card details. Try the back of the card or the slab label: good light, card filling the frame, no glare.'}
+          <p className="mt-3 rounded-xl border border-warn/30 bg-warn/10 px-4 py-3 text-sm text-warn">
+            {scan.found ? 'What we found matched what you’d already entered, so nothing changed.' : 'Couldn’t pick out any card details. Try again with good light, the card filling the frame and no glare.'}
           </p>
         ))}
+        {scan.status === 'done' && !scan.match && scan.lookup && (
+          <p className="mt-3 text-xs text-dim">{scan.lookup}</p>
+        )}
         {scan.status === 'error' && <p className="mt-4 rounded-xl border border-loss/30 bg-loss/10 px-4 py-3 text-sm text-loss">{scan.message}</p>}
-        {scan.status === 'done' && scan.text.trim() && (
+        {scan.status === 'done' && scan.text?.trim() && (
           <details className="mt-3 text-xs text-dim">
             <summary className="cursor-pointer hover:text-muted">See the text we read</summary>
             <pre className="mt-2 max-h-48 overflow-auto whitespace-pre-wrap rounded-lg border border-line bg-ink-900 p-3 font-mono text-[11px] text-muted">{scan.text.trim()}</pre>
@@ -127,6 +135,7 @@ export default function CardForm() {
   const [dragging, setDragging] = useState(false);
 
   const [scan, setScan] = useState({ status: 'idle', filled: [] });
+  const [scanning, setScanning] = useState(false);
   const formNow = useRef(form);
   formNow.current = form;
   const set = (k) => (v) => {
@@ -180,23 +189,50 @@ export default function CardForm() {
 
   if (id && !existing) return <NotFound title="Card not found" />;
 
+  // Looks the card up in the card database (front first, then the back if the front wasn't a sure
+  // match) while the on-phone reader reads both sides; a database match wins over what was read.
   // Fills only fields that are still empty or at their defaults, so a scan never overwrites what you typed.
-  const onScan = async (file) => {
-    setScan({ status: 'working', stage: 'loading', progress: 0, filled: [] });
-    if (!form.photo) resizeImage(file).then((p) => setForm((f) => (f.photo ? f : { ...f, photo: p }))).catch(() => {});
-    try {
+  const onScan = async ({ front, back }) => {
+    setScanning(false);
+    setScan({ status: 'working', stage: IDENTIFY_URL ? 'matching' : 'loading', progress: 0, filled: [] });
+    if (!form.photo) resizeImage(front).then((p) => setForm((f) => (f.photo ? f : { ...f, photo: p }))).catch(() => {});
+    const progress = (p) => setScan((sc) => (sc.status === 'working' && sc.stage !== 'matching' ? { ...sc, ...p } : sc));
+
+    const lookup = (async () => {
+      if (!IDENTIFY_URL) return { match: null };
+      try {
+        let match = bestMatch(await identifyPhoto(front));
+        if (back && match?.confidence !== 'High') {
+          const fromBack = bestMatch(await identifyPhoto(back));
+          if (fromBack && (!match || fromBack.confidence === 'High')) match = fromBack;
+        }
+        return { match, note: match ? null : 'Not found in the card database, so we filled in what we could read.' };
+      } catch (err) {
+        return { match: null, note: navigator.onLine === false ? 'You’re offline, so we couldn’t check the card database.' : `Couldn’t check the card database (${err.message.replace(/\.$/, '')}), so we filled in what we could read.` };
+      }
+    })();
+    const reading = (async () => {
       const { readCardText } = await import('../lib/ocr');
-      const { text } = await readCardText(file, (p) => setScan((sc) => (sc.status === 'working' ? { ...sc, ...p } : sc)));
-      const found = parseCardText(text, { knownPlayers: [...new Set(cards.map((c) => c.player))], knownSets: [...new Set([...cards.map((c) => c.set), ...SET_SUGGESTIONS])] });
+      const texts = [];
+      for (const photo of [front, back].filter(Boolean)) texts.push((await readCardText(photo, progress)).text);
+      return texts.join('\n');
+    })();
+
+    try {
+      const [{ match, note }, text] = await Promise.all([lookup, reading.catch(() => '')]);
+      const fromDb = matchToFields(match);
+      const read = parseCardText(text, { knownPlayers: [...new Set(cards.map((c) => c.player))], knownSets: [...new Set([...cards.map((c) => c.set), ...SET_SUGGESTIONS])] });
+      const found = { ...read, ...fromDb };
       const now = formNow.current; // the form as it is now, after the wait
       const changes = Object.fromEntries(Object.entries(found).filter(([k, v]) => (now[k] === EMPTY[k] || now[k] === '' || now[k] == null) && v !== now[k]));
       const filled = Object.keys(changes);
       setForm((f) => ({ ...f, ...changes }));
-      setScan({ status: 'done', filled, found: Object.keys(found).length > 0, text });
+      setScan({ status: 'done', filled, found: Object.keys(found).length > 0, text,
+        match: match ? describeMatch(fromDb) : null, confidence: match?.confidence, lookup: note });
     } catch (err) {
       setScan({ status: 'error', filled: [], message: navigator.onLine === false
-        ? 'You’re offline. The first scan needs an internet connection to download the card reader.'
-        : `Couldn’t read that photo${err?.message ? ` (${err.message})` : ''}. Try again, or fill the fields in by hand.` });
+        ? 'You’re offline. The first scan needs an internet connection.'
+        : `Couldn’t read those photos${err?.message ? ` (${err.message})` : ''}. Try again, or fill the fields in by hand.` });
     }
   };
   const scanned = (k) => scan.filled.includes(k);
@@ -241,7 +277,8 @@ export default function CardForm() {
 
       <form ref={formRef} onSubmit={submit} noValidate className="grid gap-8 lg:grid-cols-[1fr_320px] xl:grid-cols-[1fr_360px]">
         <div className="min-w-0 space-y-6">
-          {!existing && <ScanPanel scan={scan} onFile={onScan} />}
+          {!existing && <ScanPanel scan={scan} onOpen={() => setScanning(true)} />}
+          {scanning && <CameraScanner onDone={onScan} onCancel={() => setScanning(false)} />}
           <Section title="Card" desc="What exactly is it? Be specific — parallels and numbering drive value.">
             <div className="grid gap-4 sm:grid-cols-6">
               <Field label={label('player', 'Player')} className="sm:col-span-4"><input {...bad('player')} className={`field ${errCls('player')}`} value={form.player} onChange={setInput('player')} placeholder="e.g. Victor Wembanyama" autoFocus={!existing} />{err('player')}</Field>
