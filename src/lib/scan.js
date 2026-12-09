@@ -44,8 +44,11 @@ const TEAMS = {
   Basketball: 'HAWKS CELTICS NETS HORNETS BULLS CAVALIERS MAVERICKS NUGGETS PISTONS WARRIORS ROCKETS PACERS CLIPPERS LAKERS GRIZZLIES HEAT BUCKS TIMBERWOLVES PELICANS KNICKS THUNDER MAGIC 76ERS SIXERS SUNS BLAZERS TRAIL KINGS SPURS RAPTORS JAZZ WIZARDS NBA BASKETBALL',
   Football: 'CARDINALS FALCONS RAVENS BILLS PANTHERS BEARS BENGALS BROWNS COWBOYS BRONCOS LIONS PACKERS TEXANS COLTS JAGUARS CHIEFS RAIDERS CHARGERS RAMS DOLPHINS VIKINGS PATRIOTS SAINTS GIANTS JETS EAGLES STEELERS 49ERS NINERS SEAHAWKS BUCCANEERS TITANS COMMANDERS NFL FOOTBALL QUARTERBACK RECEIVER',
   Baseball: 'DIAMONDBACKS BRAVES ORIOLES SOX CUBS REDS GUARDIANS ROCKIES TIGERS ASTROS ROYALS ANGELS DODGERS MARLINS BREWERS TWINS METS YANKEES ATHLETICS PHILLIES PIRATES PADRES MARINERS RAYS RANGERS BLUE JAYS NATIONALS MLB BASEBALL PITCHER OUTFIELD INFIELD SHORTSTOP',
+  // Nicknames other leagues also use (Panthers, Rangers, Jets, Kings) are left out so they keep their first sport.
+  Hockey: 'BRUINS SABRES CANADIENS SENATORS LIGHTNING MAPLE LEAFS HURRICANES JACKETS DEVILS ISLANDERS FLYERS PENGUINS CAPITALS COYOTES BLACKHAWKS AVALANCHE STARS WILD PREDATORS BLUES DUCKS FLAMES OILERS SHARKS KRAKEN CANUCKS MAMMOTH NHL HOCKEY GOALIE GOALTENDER WINGER DEFENSEMAN',
+  Soccer: 'FC UNITED REAL MADRID BARCELONA ARSENAL CHELSEA LIVERPOOL TOTTENHAM HOTSPUR BAYERN MUNCHEN DORTMUND JUVENTUS INTER PSG GERMAIN ATLETICO AJAX BENFICA PORTO MLS PREMIER BUNDESLIGA LALIGA SERIE UEFA FIFA SOCCER FUTBOL MIDFIELDER DEFENDER STRIKER GOALKEEPER',
 };
-const TEAM_SPORT = new Map(Object.entries(TEAMS).flatMap(([sport, words]) => words.split(' ').map((w) => [w, sport])));
+const TEAM_SPORT = new Map(Object.entries(TEAMS).reverse().flatMap(([sport, words]) => words.split(' ').map((w) => [w, sport])));
 
 // Words that are never part of a player's name.
 const NOT_NAME = new Set([
@@ -61,6 +64,8 @@ const SPORT_HINTS = {
   Basketball: /\b(PTS|REB|AST|FG%|FT%|REBOUNDS|ASSISTS)\b/g,
   Football: /\b(YDS|TD|TDS|RUSHING|PASSING|RECEIVING|SACKS|INT)\b/g,
   Baseball: /\b(RBI|HR|AVG|ERA|INNINGS|AT-BATS|OPS|SB)\b/g,
+  Hockey: /\b(PIM|GAA|SV%|SHG|PPG|PENALTY)\b/g,
+  Soccer: /\b(APPS|CAPS|CLEAN SHEETS|ASSISTS PER 90|GOALKEEPER)\b/g,
 };
 
 const titleCase = (s) => s.toLowerCase().replace(/(^|[\s'.-])([a-z])/g, (m, p, c) => p + c.toUpperCase()).replace(/\bMc([a-z])/g, (m, c) => `Mc${c.toUpperCase()}`);
@@ -127,7 +132,7 @@ function findParallel(up, serial) {
 }
 
 function findSport(up) {
-  const score = { Basketball: 0, Football: 0, Baseball: 0 };
+  const score = Object.fromEntries(Object.keys(TEAMS).map((s) => [s, 0]));
   for (const w of up.match(/[A-Z0-9]+/g) || []) { const s = TEAM_SPORT.get(w); if (s) score[s] += 3; }
   for (const [s, re] of Object.entries(SPORT_HINTS)) score[s] += (up.match(re) || []).length;
   const [best, n] = Object.entries(score).sort((a, b) => b[1] - a[1])[0];

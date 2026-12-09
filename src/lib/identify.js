@@ -46,6 +46,7 @@ export function matchToFields(detection) {
   const card = detection?.card;
   if (!card?.name) return {};
   const out = { player: card.name.trim() };
+  if (detection.sport) out.sport = detection.sport;
   if (card.year) out.year = String(card.year).trim();
   const maker = (card.manufacturer || '').trim();
   const release = (card.releaseName || '').trim();
@@ -70,4 +71,45 @@ export function matchToFields(detection) {
 /** A one-line name for the matched card, for the "we found…" message. */
 export function describeMatch(f) {
   return [f.year, f.set, f.player, f.cardNumber && `#${f.cardNumber}`, f.parallel && f.parallel !== 'Base' && f.parallel].filter(Boolean).join(' ');
+}
+
+/** CardSight's ids for the match: the card, and its parallel when that's a sure thing. */
+export function matchIds(detection) {
+  const parallel = (detection?.card?.parallelSuggestions || []).find((p) => p.confidence === 'High');
+  return { catalogId: detection?.card?.id || null, parallelId: parallel?.id || null };
+}
+
+async function get(path) {
+  let res;
+  try {
+    res = await fetch(`${IDENTIFY_URL}${path}`);
+  } catch {
+    throw new Error('it couldn’t be reached');
+  }
+  if (!res.ok) throw Object.assign(new Error((await res.json().catch(() => null))?.error || `error ${res.status}`), { status: res.status });
+  return res;
+}
+
+/** Recent sold-auction prices for a card: { raw, graded: { 'PSA 10': {...} } }, each { average, median, count, days, lastSale }. */
+export async function fetchPrices(catalogId, parallelId) {
+  return (await get(`/price/${encodeURIComponent(catalogId)}${parallelId ? `?parallel=${encodeURIComponent(parallelId)}` : ''}`)).json();
+}
+
+/** The card's official picture as a Blob, or null if the database has none. */
+export async function fetchPicture(catalogId) {
+  try {
+    return await (await get(`/image/${encodeURIComponent(catalogId)}`)).blob();
+  } catch (err) {
+    if (err.status === 404) return null;
+    throw err;
+  }
+}
+
+/** Picks the sales summary that fits the card's grade: that grade's sales if there are any, else raw sales. */
+export function priceFor(prices, condition) {
+  if (!prices) return null;
+  const graded = condition && condition !== 'Raw' ? prices.graded?.[condition] : null;
+  if (graded) return { ...graded, grade: condition };
+  if (condition && condition !== 'Raw') return null; // raw prices would mislead for a slabbed card
+  return prices.raw ? { ...prices.raw, grade: 'Raw' } : null;
 }

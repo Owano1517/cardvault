@@ -7,7 +7,7 @@ import { money, today } from '../lib/format';
 import { Combobox, Delta, Field, Modal, MoneyInput, PageHeader, Segmented, Select, useTitle } from '../components/ui';
 import CardArt from '../components/CardArt';
 import { parseCardText } from '../lib/scan';
-import { IDENTIFY_URL, bestMatch, describeMatch, identifyPhoto, matchToFields } from '../lib/identify';
+import { IDENTIFY_URL, bestMatch, describeMatch, fetchPicture, fetchPrices, identifyPhoto, matchIds, matchToFields, priceFor } from '../lib/identify';
 import CameraScanner from '../components/CameraScanner';
 import NotFound from './NotFound';
 
@@ -21,7 +21,7 @@ const EMPTY = {
   player: '', year: String(new Date().getFullYear()), set: '', cardNumber: '', parallel: 'Base', sport: 'Basketball',
   condition: 'Raw', rookie: false, auto: false, photo: null,
   buyPrice: null, buyDate: today(), marketValue: null, askingPrice: null, soldPrice: null, soldDate: null,
-  status: 'Owned', notes: '',
+  status: 'Owned', notes: '', catalogId: null, catalogParallelId: null, priceCheck: null,
 };
 
 function resizeImage(file, max = 800) {
@@ -69,7 +69,20 @@ function Toggle({ checked, onChange, label }) {
   );
 }
 
-const FIELD_NAMES = { player: 'Player', year: 'Year', set: 'Set', cardNumber: 'Card #', parallel: 'Parallel', condition: 'Grade', sport: 'Sport', rookie: 'Rookie', auto: 'Auto' };
+const FIELD_NAMES = { player: 'Player', year: 'Year', set: 'Set', cardNumber: 'Card #', parallel: 'Parallel', condition: 'Grade', sport: 'Sport', rookie: 'Rookie', auto: 'Auto', marketValue: 'Market value', photo: 'Photo' };
+
+export function PriceLine({ price, missing }) {
+  if (!price) return missing ? <p className="mt-2 text-xs text-muted">{missing}</p> : null;
+  return (
+    <p className="mt-2">
+      <span className="text-muted">Average sale{price.grade !== 'Raw' ? ` (${price.grade})` : ' (raw)'}: </span>
+      <span className="font-semibold tabular-nums">{money(price.average)}</span>
+      <span className="block text-xs text-muted">
+        {price.count} sold on eBay in the last {price.days === 90 ? '90 days' : 'year'} · median {money(price.median)} · range {money(price.low)}–{money(price.high)}
+      </span>
+    </p>
+  );
+}
 
 function ScanPanel({ scan, onOpen }) {
   const working = scan.status === 'working';
@@ -90,9 +103,13 @@ function ScanPanel({ scan, onOpen }) {
       <div aria-live="polite">
         {working && scan.stage === 'loading' && <p className="mt-4 text-xs text-dim">The first scan downloads the card reader (a few MB). After that it starts right away.</p>}
         {scan.status === 'done' && scan.match && (
-          <p className="mt-4 rounded-xl border border-gain/30 bg-gain/10 px-4 py-3 text-sm">
-            Found <span className="font-medium">{scan.match}</span> in the card database{scan.confidence === 'Medium' ? ' (a likely match: double-check it)' : ''}.
-          </p>
+          <div className="mt-4 flex gap-4 rounded-xl border border-gain/30 bg-gain/10 p-4 text-sm">
+            {scan.picture && <img src={scan.picture} alt="" className="h-28 w-auto shrink-0 rounded-md object-contain shadow" />}
+            <div className="min-w-0">
+              <p>Found <span className="font-medium">{scan.match}</span> in the card database{scan.confidence === 'Medium' ? ' (a likely match: double-check it)' : ''}.</p>
+              <PriceLine price={scan.price} missing={scan.priceNote} />
+            </div>
+          </div>
         )}
         {scan.status === 'done' && (scan.filled.length ? (
           <p className="mt-3 rounded-xl border border-accent/30 bg-accent/10 px-4 py-3 text-sm">
@@ -136,6 +153,7 @@ export default function CardForm() {
 
   const [scan, setScan] = useState({ status: 'idle', filled: [] });
   const [scanning, setScanning] = useState(false);
+  const scanPhoto = useRef(null); // the photo a scan put in, which a database picture may replace
   const formNow = useRef(form);
   formNow.current = form;
   const set = (k) => (v) => {
@@ -195,7 +213,7 @@ export default function CardForm() {
   const onScan = async ({ front, back }) => {
     setScanning(false);
     setScan({ status: 'working', stage: IDENTIFY_URL ? 'matching' : 'loading', progress: 0, filled: [] });
-    if (!form.photo) resizeImage(front).then((p) => setForm((f) => (f.photo ? f : { ...f, photo: p }))).catch(() => {});
+    if (!form.photo) resizeImage(front).then((p) => setForm((f) => { if (f.photo) return f; scanPhoto.current = p; return { ...f, photo: p }; })).catch(() => {});
     const progress = (p) => setScan((sc) => (sc.status === 'working' && sc.stage !== 'matching' ? { ...sc, ...p } : sc));
 
     const lookup = (async () => {
@@ -206,7 +224,14 @@ export default function CardForm() {
           const fromBack = bestMatch(await identifyPhoto(back));
           if (fromBack && (!match || fromBack.confidence === 'High')) match = fromBack;
         }
-        return { match, note: match ? null : 'Not found in the card database, so we filled in what we could read.' };
+        if (!match) return { match, note: 'Not found in the card database, so we filled in what we could read.' };
+        const { catalogId, parallelId } = matchIds(match);
+        if (!catalogId) return { match }; // matched the set but not the exact card: no prices or picture
+        const [prices, picture] = await Promise.all([
+          fetchPrices(catalogId, parallelId).catch(() => null),
+          fetchPicture(catalogId).then((b) => (b ? resizeImage(b) : null)).catch(() => null),
+        ]);
+        return { match, catalogId, parallelId, prices, picture };
       } catch (err) {
         return { match: null, note: navigator.onLine === false ? 'You’re offline, so we couldn’t check the card database.' : `Couldn’t check the card database (${err.message.replace(/\.$/, '')}), so we filled in what we could read.` };
       }
@@ -219,16 +244,22 @@ export default function CardForm() {
     })();
 
     try {
-      const [{ match, note }, text] = await Promise.all([lookup, reading.catch(() => '')]);
+      const [{ match, note, catalogId, parallelId, prices, picture }, text] = await Promise.all([lookup, reading.catch(() => '')]);
       const fromDb = matchToFields(match);
       const read = parseCardText(text, { knownPlayers: [...new Set(cards.map((c) => c.player))], knownSets: [...new Set([...cards.map((c) => c.set), ...SET_SUGGESTIONS])] });
       const found = { ...read, ...fromDb };
       const now = formNow.current; // the form as it is now, after the wait
       const changes = Object.fromEntries(Object.entries(found).filter(([k, v]) => (now[k] === EMPTY[k] || now[k] === '' || now[k] == null) && v !== now[k]));
-      const filled = Object.keys(changes);
+      // The database's picture replaces the scanned photo (but not one you added yourself).
+      if (picture && (!now.photo || now.photo === scanPhoto.current)) changes.photo = picture;
+      const price = priceFor(prices, changes.condition || now.condition);
+      if (price && now.marketValue == null) changes.marketValue = Math.round(price.average * 100) / 100;
+      if (catalogId) Object.assign(changes, { catalogId, catalogParallelId: parallelId, priceCheck: price ? { ...price, checked: today() } : null });
+      const filled = Object.keys(changes).filter((k) => FIELD_NAMES[k]);
       setForm((f) => ({ ...f, ...changes }));
       setScan({ status: 'done', filled, found: Object.keys(found).length > 0, text,
-        match: match ? describeMatch(fromDb) : null, confidence: match?.confidence, lookup: note });
+        match: match ? describeMatch(fromDb) : null, confidence: match?.confidence, lookup: note, picture, price,
+        priceNote: catalogId && !price ? (prices ? 'No recent eBay sales found for this card' + ((changes.condition || now.condition) !== 'Raw' ? ' at this grade.' : '.') : 'Couldn’t get sale prices right now.') : null });
     } catch (err) {
       setScan({ status: 'error', filled: [], message: navigator.onLine === false
         ? 'You’re offline. The first scan needs an internet connection.'
@@ -305,7 +336,7 @@ export default function CardForm() {
             <div className="grid gap-4 sm:grid-cols-3">
               <Field label="Buy price"><MoneyInput {...bad('buyPrice')} value={form.buyPrice} onChange={set('buyPrice')} placeholder="0.00" className={`field num pl-7 ${errCls('buyPrice')}`} />{err('buyPrice')}</Field>
               <Field label="Buy date"><input type="date" {...bad('buyDate')} className={`field ${errCls('buyDate')}`} value={form.buyDate || ''} max={today()} onChange={setInput('buyDate')} />{err('buyDate')}</Field>
-              <Field label="Current market value" hint="From recent sold comps"><MoneyInput value={form.marketValue} onChange={set('marketValue')} placeholder="Optional" /></Field>
+              <Field label={label('marketValue', 'Current market value')} hint={scanned('marketValue') && form.priceCheck ? `Average of ${form.priceCheck.count} eBay sales` : 'From recent sold comps'}><MoneyInput value={form.marketValue} onChange={set('marketValue')} placeholder="Optional" /></Field>
             </div>
           </Section>
 

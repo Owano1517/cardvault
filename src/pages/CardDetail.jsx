@@ -7,6 +7,8 @@ import { money, pct, date, today, cardSubtitle } from '../lib/format';
 import { Delta, Field, GradeBadge, Modal, MoneyInput, Select, StatusBadge, useTitle } from '../components/ui';
 import CardArt from '../components/CardArt';
 import NotFound from './NotFound';
+import { IDENTIFY_URL, fetchPrices, priceFor } from '../lib/identify';
+import { PriceLine } from './CardForm';
 
 const FEE_RATE = 0.1325; // typical marketplace final-value fee
 const SHIP = 4.5;
@@ -140,6 +142,47 @@ function ActionModal({ action, card, onClose }) {
   );
 }
 
+// Recent eBay sales for a card that was matched in the card database when it was scanned.
+function SalesPanel({ card }) {
+  const { updateCard } = useCards();
+  const [state, setState] = useState({ status: 'idle' });
+  const check = card.priceCheck;
+  const refresh = async () => {
+    setState({ status: 'working' });
+    try {
+      const price = priceFor(await fetchPrices(card.catalogId, card.catalogParallelId), card.condition);
+      updateCard(card.id, { priceCheck: price ? { ...price, checked: today() } : null });
+      setState({ status: price ? 'idle' : 'none' });
+    } catch (err) {
+      setState({ status: 'error', message: `Couldn’t get prices (${err.message}).` });
+    }
+  };
+  const stale = check && check.grade !== card.condition; // graded since the last check
+  return (
+    <section className="panel p-6">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h2 className="font-semibold">Recent sales</h2>
+          <p className="mt-0.5 text-xs text-muted">{check ? `Checked ${date(check.checked)}${stale ? ` for ${check.grade}: check again for ${card.condition}` : ''}` : 'From eBay sold auctions'}</p>
+        </div>
+        <button onClick={refresh} disabled={state.status === 'working'} className="btn-ghost !py-2 text-xs">
+          <RefreshCw className={`size-3.5 ${state.status === 'working' ? 'animate-spin' : ''}`} />Check latest prices
+        </button>
+      </div>
+      <div className="mt-3 text-sm" aria-live="polite">
+        {check && !stale && <PriceLine price={check} />}
+        {state.status === 'none' && <p className="text-xs text-muted">No recent eBay sales found for this card{card.condition !== 'Raw' ? ` at ${card.condition}` : ''}.</p>}
+        {state.status === 'error' && <p className="text-xs text-loss">{state.message}</p>}
+        {check && !stale && card.status !== 'Sold' && Math.round(check.average) !== Math.round(card.marketValue ?? -1) && (
+          <button onClick={() => updateCard(card.id, { marketValue: check.average })} className="btn-ghost mt-3 !py-2 text-xs">
+            Use {money(check.average)} as market value
+          </button>
+        )}
+      </div>
+    </section>
+  );
+}
+
 export default function CardDetail() {
   const { id } = useParams();
   const { cards, updateCard } = useCards();
@@ -223,6 +266,8 @@ export default function CardDetail() {
               <button onClick={() => setAction('delete')} className="btn !py-2 text-xs text-dim hover:bg-loss/10 hover:text-loss sm:ml-auto"><Trash2 className="size-3.5" />Delete</button>
             </div>
           </section>
+
+          {card.catalogId && IDENTIFY_URL && <SalesPanel card={card} />}
 
           <div className="grid gap-6 xl:grid-cols-2">
             <FlipMath card={card} />

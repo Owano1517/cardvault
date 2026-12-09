@@ -84,3 +84,13 @@ describe('parseCardText: details', () => {
     expect(parse('PSA NM-MT 8').cardNumber).toBeUndefined();
   });
 });
+
+describe('parseCardText: more sports', () => {
+  it('spots hockey and soccer cards', () => {
+    expect(parse('2015 UPPER DECK YOUNG GUNS\nCONNOR MCDAVID\nEDMONTON OILERS CENTER').sport).toBe('Hockey');
+    expect(parse('2023 TOPPS CHROME UEFA\nJUDE BELLINGHAM\nREAL MADRID MIDFIELDER').sport).toBe('Soccer');
+  });
+  it('keeps shared nicknames with their first sport', () => {
+    expect(parse('NEW YORK RANGERS').sport).toBe('Baseball');
+  });
+});

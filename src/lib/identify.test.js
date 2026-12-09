@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bestMatch, describeMatch, matchToFields } from './identify';
+import { bestMatch, describeMatch, matchIds, matchToFields, priceFor } from './identify';
 
 const judge = {
   confidence: 'High',
@@ -42,4 +42,21 @@ describe('bestMatch', () => {
 
 it('describes a match in one line', () => {
   expect(describeMatch(matchToFields(judge))).toBe('2023 Topps Chrome Aaron Judge #99 Gold Refractor /50');
+});
+
+describe('priceFor', () => {
+  const prices = { raw: { average: 12, count: 9 }, graded: { 'PSA 10': { average: 150, count: 4 } } };
+  it('uses the sales for the card’s grade', () => {
+    expect(priceFor(prices, 'PSA 10')).toMatchObject({ average: 150, grade: 'PSA 10' });
+    expect(priceFor(prices, 'Raw')).toMatchObject({ average: 12, grade: 'Raw' });
+  });
+  it('never shows raw prices for a graded card with no graded sales', () => {
+    expect(priceFor(prices, 'BGS 9.5')).toBeNull();
+    expect(priceFor(null, 'Raw')).toBeNull();
+  });
+});
+
+it('passes the sport and the ids through', () => {
+  expect(matchToFields({ ...judge, sport: 'Baseball' }).sport).toBe('Baseball');
+  expect(matchIds(judge)).toEqual({ catalogId: 'cd4e', parallelId: 'p' });
 });

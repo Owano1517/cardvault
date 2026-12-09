@@ -4,6 +4,9 @@ const SPORT_BASE = {
   Basketball: ['#1d2a5c', '#0c1330', '#f08a4b'],
   Football: ['#173d36', '#0a1a18', '#7fd1ae'],
   Baseball: ['#3a1f4a', '#140b1d', '#e9b6ff'],
+  Hockey: ['#123a52', '#081923', '#9fdcff'],
+  Soccer: ['#4a1830', '#1d0812', '#ffb3cf'],
+  Other: ['#2a2f3d', '#11141c', '#c9d0e0'],
 };
 
 function finish(parallel = '', sport) {
