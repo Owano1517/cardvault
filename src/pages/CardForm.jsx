@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, ImagePlus, Trash2, Check } from 'lucide-react';
+import { ArrowLeft, ImagePlus, Trash2, Check, ScanLine, Loader2 } from 'lucide-react';
 import { useCards } from '../lib/store';
 import { GRADES, SPORTS, STATUSES } from '../lib/cards';
 import { money, today } from '../lib/format';
 import { Combobox, Delta, Field, Modal, MoneyInput, PageHeader, Segmented, Select, useTitle } from '../components/ui';
 import CardArt from '../components/CardArt';
+import { parseCardText } from '../lib/scan';
 import NotFound from './NotFound';
 
 const SET_SUGGESTIONS = ['Panini Prizm', 'Panini Select', 'Donruss Optic', 'Panini Mosaic', 'Panini Contenders', 'National Treasures', 'Topps Chrome', 'Topps Chrome Update', 'Bowman Chrome', 'Bowman Draft', "Bowman's Best", 'Topps Finest', 'Topps Series 1'];
@@ -66,6 +67,49 @@ function Toggle({ checked, onChange, label }) {
   );
 }
 
+const FIELD_NAMES = { player: 'Player', year: 'Year', set: 'Set', cardNumber: 'Card #', parallel: 'Parallel', condition: 'Grade', sport: 'Sport', rookie: 'Rookie', auto: 'Auto' };
+
+function ScanPanel({ scan, onFile }) {
+  const input = useRef(null);
+  const working = scan.status === 'working';
+  const pct = Math.round((scan.progress || 0) * 100);
+  return (
+    <section className="panel p-6">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h2 className="flex items-center gap-2 font-semibold"><ScanLine className="size-4 text-accent" />Scan a card</h2>
+          <p className="mt-0.5 text-xs text-muted">Take a photo of the back or the slab label and we’ll fill in what we can read. The photo stays on your device.</p>
+        </div>
+        <button type="button" disabled={working} onClick={() => input.current?.click()} className="btn-primary shrink-0">
+          {working ? <Loader2 className="size-4 animate-spin" /> : <ScanLine className="size-4" />}
+          {working ? (scan.stage === 'reading' ? `Reading… ${pct}%` : 'Getting ready…') : scan.status === 'done' ? 'Scan again' : 'Scan card'}
+        </button>
+        <input ref={input} type="file" accept="image/*" className="hidden" aria-label="Card photo to scan"
+          onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) onFile(f); }} />
+      </div>
+      <div aria-live="polite">
+        {working && scan.stage === 'loading' && <p className="mt-4 text-xs text-dim">The first scan downloads the card reader (a few MB). After that it starts right away.</p>}
+        {scan.status === 'done' && (scan.filled.length ? (
+          <p className="mt-4 rounded-xl border border-accent/30 bg-accent/10 px-4 py-3 text-sm">
+            Filled <span className="font-medium">{scan.filled.map((k) => FIELD_NAMES[k]).join(', ')}</span> from the photo. Check them before saving: scanning isn’t perfect.
+          </p>
+        ) : (
+          <p className="mt-4 rounded-xl border border-warn/30 bg-warn/10 px-4 py-3 text-sm text-warn">
+            {scan.found ? 'The details we read matched what you’d already entered, so nothing changed.' : 'Couldn’t pick out any card details. Try the back of the card or the slab label: good light, card filling the frame, no glare.'}
+          </p>
+        ))}
+        {scan.status === 'error' && <p className="mt-4 rounded-xl border border-loss/30 bg-loss/10 px-4 py-3 text-sm text-loss">{scan.message}</p>}
+        {scan.status === 'done' && scan.text.trim() && (
+          <details className="mt-3 text-xs text-dim">
+            <summary className="cursor-pointer hover:text-muted">See the text we read</summary>
+            <pre className="mt-2 max-h-48 overflow-auto whitespace-pre-wrap rounded-lg border border-line bg-ink-900 p-3 font-mono text-[11px] text-muted">{scan.text.trim()}</pre>
+          </details>
+        )}
+      </div>
+    </section>
+  );
+}
+
 export default function CardForm() {
   const { id } = useParams();
   const { cards, addCard, updateCard } = useCards();
@@ -82,7 +126,13 @@ export default function CardForm() {
   const [photoError, setPhotoError] = useState(null);
   const [dragging, setDragging] = useState(false);
 
-  const set = (k) => (v) => setForm((f) => ({ ...f, [k]: v }));
+  const [scan, setScan] = useState({ status: 'idle', filled: [] });
+  const formNow = useRef(form);
+  formNow.current = form;
+  const set = (k) => (v) => {
+    setForm((f) => ({ ...f, [k]: v }));
+    setScan((sc) => (sc.filled.includes(k) ? { ...sc, filled: sc.filled.filter((x) => x !== k) } : sc)); // edited by hand: no longer "scanned"
+  };
   const setInput = (k) => (e) => set(k)(e.target.value);
 
   const errors = useMemo(() => {
@@ -130,6 +180,28 @@ export default function CardForm() {
 
   if (id && !existing) return <NotFound title="Card not found" />;
 
+  // Fills only fields that are still empty or at their defaults, so a scan never overwrites what you typed.
+  const onScan = async (file) => {
+    setScan({ status: 'working', stage: 'loading', progress: 0, filled: [] });
+    if (!form.photo) resizeImage(file).then((p) => setForm((f) => (f.photo ? f : { ...f, photo: p }))).catch(() => {});
+    try {
+      const { readCardText } = await import('../lib/ocr');
+      const { text } = await readCardText(file, (p) => setScan((sc) => (sc.status === 'working' ? { ...sc, ...p } : sc)));
+      const found = parseCardText(text, { knownPlayers: [...new Set(cards.map((c) => c.player))], knownSets: [...new Set([...cards.map((c) => c.set), ...SET_SUGGESTIONS])] });
+      const now = formNow.current; // the form as it is now, after the wait
+      const changes = Object.fromEntries(Object.entries(found).filter(([k, v]) => (now[k] === EMPTY[k] || now[k] === '' || now[k] == null) && v !== now[k]));
+      const filled = Object.keys(changes);
+      setForm((f) => ({ ...f, ...changes }));
+      setScan({ status: 'done', filled, found: Object.keys(found).length > 0, text });
+    } catch (err) {
+      setScan({ status: 'error', filled: [], message: navigator.onLine === false
+        ? 'You’re offline. The first scan needs an internet connection to download the card reader.'
+        : `Couldn’t read that photo${err?.message ? ` (${err.message})` : ''}. Try again, or fill the fields in by hand.` });
+    }
+  };
+  const scanned = (k) => scan.filled.includes(k);
+  const label = (k, text) => (scanned(k) ? <span className="flex items-center gap-1.5">{text}<span className="rounded bg-accent/15 px-1.5 py-px text-[10px] font-semibold uppercase tracking-wide text-accent">Scanned</span></span> : text);
+
   const onPhoto = async (file) => {
     if (!file) return;
     if (!file.type.startsWith('image/')) return setPhotoError('Please choose an image file.');
@@ -169,18 +241,19 @@ export default function CardForm() {
 
       <form ref={formRef} onSubmit={submit} noValidate className="grid gap-8 lg:grid-cols-[1fr_320px] xl:grid-cols-[1fr_360px]">
         <div className="min-w-0 space-y-6">
+          {!existing && <ScanPanel scan={scan} onFile={onScan} />}
           <Section title="Card" desc="What exactly is it? Be specific — parallels and numbering drive value.">
             <div className="grid gap-4 sm:grid-cols-6">
-              <Field label="Player" className="sm:col-span-4"><input {...bad('player')} className={`field ${errCls('player')}`} value={form.player} onChange={setInput('player')} placeholder="e.g. Victor Wembanyama" autoFocus={!existing} />{err('player')}</Field>
-              <Field label="Year / season" className="sm:col-span-2"><input {...bad('year')} className={`field ${errCls('year')}`} value={form.year} onChange={setInput('year')} placeholder="2023-24" />{err('year')}</Field>
-              <Field label="Set" className="sm:col-span-4">
+              <Field label={label('player', 'Player')} className="sm:col-span-4"><input {...bad('player')} className={`field ${errCls('player')}`} value={form.player} onChange={setInput('player')} placeholder="e.g. Victor Wembanyama" autoFocus={!existing} />{err('player')}</Field>
+              <Field label={label('year', 'Year / season')} className="sm:col-span-2"><input {...bad('year')} className={`field ${errCls('year')}`} value={form.year} onChange={setInput('year')} placeholder="2023-24" />{err('year')}</Field>
+              <Field label={label('set', 'Set')} className="sm:col-span-4">
                 <Combobox {...bad('set')} className={errCls('set')} value={form.set} onChange={set('set')} options={SET_SUGGESTIONS} placeholder="Panini Prizm" />{err('set')}
               </Field>
-              <Field label="Card #" className="sm:col-span-2"><input className="field" value={form.cardNumber} onChange={setInput('cardNumber')} placeholder="275" /></Field>
-              <Field label="Parallel" className="sm:col-span-3">
+              <Field label={label('cardNumber', 'Card #')} className="sm:col-span-2"><input className="field" value={form.cardNumber} onChange={setInput('cardNumber')} placeholder="275" /></Field>
+              <Field label={label('parallel', 'Parallel')} className="sm:col-span-3">
                 <Combobox value={form.parallel} onChange={set('parallel')} options={PARALLEL_SUGGESTIONS} placeholder="Silver" />
               </Field>
-              <Field label="Condition / grade" className="sm:col-span-3"><Select value={form.condition} onChange={set('condition')} options={GRADES} /></Field>
+              <Field label={label('condition', 'Condition / grade')} className="sm:col-span-3"><Select value={form.condition} onChange={set('condition')} options={GRADES} /></Field>
             </div>
             <div className="mt-5 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
               <div className="overflow-x-auto"><Segmented value={form.sport} onChange={set('sport')} options={SPORTS} /></div>
