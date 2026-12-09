@@ -25,3 +25,6 @@ export function annualized(roi, days) {
   const a = Math.pow(1 + roi, 365 / days) - 1;
   return a > 9.99 ? 'Over +999% annualized' : `${pct(a, { digits: 0 })} annualized`;
 }
+
+// The old built-in demo cards all had ids like "cv-0052". Cards you add get longer, time-based ids.
+export const isDemoCard = (c) => /^cv-\d{4}$/.test(c.id);

@@ -34,5 +34,8 @@ export const daysBetween = (a, b) => Math.max(0, Math.round((new Date(b) - new D
 
 export const tone = (v) => (v > 0 ? 'text-gain' : v < 0 ? 'text-loss' : 'text-muted');
 
+/** "1 card", "3 cards". */
+export const plural = (n, word) => `${n} ${n === 1 ? word : `${word}s`}`;
+
 export const cardTitle = (c) => `${c.year} ${c.set} ${c.player}`;
 export const cardSubtitle = (c) => [c.parallel, c.cardNumber && `#${c.cardNumber}`].filter(Boolean).join(' · ');

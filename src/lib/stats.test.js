@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { annualized, pnl, valueOf } from './cards';
+import { annualized, isDemoCard, pnl, valueOf } from './cards';
+import seed from '../data/seed.json';
 import { allocation, monthlyFlips, portfolioSeries, summarize } from './stats';
 
 afterEach(() => vi.useRealTimers());
@@ -21,6 +22,17 @@ describe('valueOf / pnl', () => {
   });
   it('does not divide by a $0 cost', () => {
     expect(pnl(card({ buyPrice: 0, marketValue: 10 })).pct).toBe(0);
+  });
+});
+
+describe('isDemoCard', () => {
+  it('recognizes every old demo card', () => {
+    expect(seed.every(isDemoCard)).toBe(true);
+  });
+  it('never matches a card the user added (ids are time-based)', () => {
+    const id = `cv-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`; // same as addCard
+    expect(isDemoCard({ id })).toBe(false);
+    expect(isDemoCard({ id: 'cv-0' + Date.now().toString(36) })).toBe(false);
   });
 });
 

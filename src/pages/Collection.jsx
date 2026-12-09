@@ -215,7 +215,7 @@ export default function Collection() {
       </div>
 
       <div className="mb-5 flex flex-wrap items-center gap-x-6 gap-y-2 px-1 text-sm">
-        <span className="text-muted"><span className="num font-semibold text-fg">{filtered.length}</span> cards</span>
+        <span className="text-muted"><span className="num font-semibold text-fg">{filtered.length}</span> {filtered.length === 1 ? 'card' : 'cards'}</span>
         <span className="text-muted">Holdings <span className="num font-medium text-fg">{money(s.value)}</span></span>
         <span className="text-muted">Cost <span className="num font-medium text-fg">{money(s.cost)}</span></span>
         <span className="flex items-center gap-1.5 text-muted">Total P&amp;L <Delta value={totalPnl} /></span>

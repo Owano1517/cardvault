@@ -1,7 +1,7 @@
 import { Suspense, useEffect, useRef, useState } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useScrollRestoration } from '../lib/entryState';
-import { LayoutDashboard, Layers, PlusCircle, Menu, X, RotateCcw, Download, Upload } from 'lucide-react';
+import { LayoutDashboard, Layers, PlusCircle, Menu, X, Download, Upload } from 'lucide-react';
 import { useCards } from '../lib/store';
 import { summarize } from '../lib/stats';
 import { date, isoDay, money, today } from '../lib/format';
@@ -45,8 +45,7 @@ function NavItems({ onNavigate }) {
 }
 
 function SidebarFooter() {
-  const { cards, resetDemo, replaceCards } = useCards();
-  const [confirming, setConfirming] = useState(false);
+  const { cards, replaceCards } = useCards();
   const [restore, setRestore] = useState(null); // { cards, exportedAt } or { error }
   const fileInput = useRef(null);
   const s = summarize(cards);
@@ -76,19 +75,7 @@ function SidebarFooter() {
           <button onClick={() => fileInput.current?.click()} className={small} title="Load cards from a backup file"><Upload className="size-3.5" />Restore</button>
         </div>
         <input ref={fileInput} type="file" accept="application/json,.json" className="hidden" onChange={onFile} aria-label="Restore from backup file" />
-        <button onClick={() => setConfirming(true)}
-          className="flex w-full cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-xs text-dim transition hover:bg-ink-800 hover:text-muted">
-          <RotateCcw className="size-3.5" /> Reset demo data
-        </button>
       </div>
-      <Modal open={confirming} onClose={() => setConfirming(false)} title="Reset demo data?"
-        footer={<>
-          <button onClick={() => setConfirming(false)} className="btn-ghost">Cancel</button>
-          <button onClick={() => { resetDemo(); setConfirming(false); }} className="btn-danger">Reset</button>
-        </>}>
-        <p className="text-sm text-muted">This replaces your vault with the original demo cards. Any cards you’ve added, edited or sold will be lost.</p>
-        <button onClick={backup} className="mt-4 inline-flex cursor-pointer items-center gap-1.5 text-sm font-medium text-accent hover:text-fg"><Download className="size-4" />Download a backup first</button>
-      </Modal>
       <Modal open={!!restore} onClose={() => setRestore(null)} title={restore?.error ? 'Couldn’t restore' : 'Restore from backup?'}
         footer={restore?.error
           ? <button onClick={() => setRestore(null)} className="btn-primary">OK</button>

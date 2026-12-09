@@ -5,7 +5,7 @@ import { Plus, TrendingUp, TrendingDown, ChevronRight, Timer, Target, Tag, Hourg
 import { useCards } from '../lib/store';
 import { allocation, monthlyFlips, portfolioSeries, summarize } from '../lib/stats';
 import { pnl } from '../lib/cards';
-import { money, pct, date, isoDay, cardSubtitle } from '../lib/format';
+import { money, pct, date, isoDay, cardSubtitle, plural } from '../lib/format';
 import { CHART, SPORT_COLOR } from '../lib/palette';
 import { ChartTooltip, Delta, EmptyState, Kpi, PageHeader, Segmented, useTitle } from '../components/ui';
 import CardArt from '../components/CardArt';
@@ -233,7 +233,7 @@ function RecentSales({ cards }) {
 }
 
 export default function Dashboard() {
-  const { cards, resetDemo } = useCards();
+  const { cards } = useCards();
   const s = useMemo(() => summarize(cards), [cards]);
   const greeting = new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
   const [params, setParams] = useSearchParams();
@@ -247,17 +247,14 @@ export default function Dashboard() {
         <PageHeader title="Dashboard" subtitle={`${greeting} · your vault is empty`} />
         <EmptyState icon={Layers} title="Start your vault"
           body="Add the first card you own or flipped. Your portfolio value, profit and loss, and charts fill in as you add cards."
-          action={<div className="flex flex-wrap justify-center gap-2">
-            <Link to="/add" className="btn-primary"><Plus className="size-4" />Add your first card</Link>
-            <button onClick={resetDemo} className="btn-ghost">Explore with demo data</button>
-          </div>} />
+          action={<Link to="/add" className="btn-primary"><Plus className="size-4" />Add your first card</Link>} />
       </div>
     );
   }
 
   return (
     <div className="animate-rise space-y-6">
-      <PageHeader title="Dashboard" subtitle={view === 'pnl' ? `${greeting} · profit and loss from the cards you've sold` : `${greeting} · ${s.heldCount} cards held across ${s.count} tracked`}>
+      <PageHeader title="Dashboard" subtitle={view === 'pnl' ? `${greeting} · profit and loss from the cards you've sold` : `${greeting} · ${plural(s.heldCount, 'card')} held across ${s.count} tracked`}>
         <Link to="/add" className="btn-primary"><Plus className="size-4" />Add card</Link>
       </PageHeader>
 

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { daysBetween, isoDay, money, pct, today } from './format';
+import { daysBetween, isoDay, money, pct, plural, today } from './format';
 
 afterEach(() => vi.useRealTimers());
 
@@ -77,5 +77,13 @@ describe('dates', () => {
     expect(daysBetween('2026-05-19', '2026-09-22')).toBe(126);
     expect(daysBetween('2026-03-01', '2026-03-01')).toBe(0);
     expect(daysBetween('2026-03-10', '2026-03-01')).toBe(0);
+  });
+});
+
+describe('plural', () => {
+  it('says "1 card" but "0 cards" and "2 cards"', () => {
+    expect(plural(1, 'card')).toBe('1 card');
+    expect(plural(0, 'card')).toBe('0 cards');
+    expect(plural(2, 'card')).toBe('2 cards');
   });
 });
