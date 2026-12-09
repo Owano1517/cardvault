@@ -114,7 +114,10 @@ export default function CardForm() {
       if (url.origin !== window.location.origin || url.pathname === window.location.pathname) return;
       e.preventDefault();
       e.stopPropagation(); // runs before the router's own click handling, so the link doesn't navigate
-      setLeaving(url.pathname + url.search);
+      // The router adds the app's base path (e.g. /cardvault) itself, so leave it off here.
+      const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+      const path = base && url.pathname.startsWith(`${base}/`) ? url.pathname.slice(base.length) : url.pathname;
+      setLeaving(path + url.search);
     };
     window.addEventListener('beforeunload', warn);
     document.addEventListener('click', onClick, true);
